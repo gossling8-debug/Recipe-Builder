@@ -11,7 +11,10 @@ import type { SavedRecipe, ScannedRecipe } from "./schema";
  * recent ones (MAX_TRIES in all). History stays on the cook's account: sharing to a
  * cookbook or The Mix copies only the recipe's text (docs/DECISIONS.md).
  */
-export type TryContent = Pick<ScannedRecipe, "title" | "servings" | "time" | "ingredients" | "steps" | "notes">;
+export type TryContent = Pick<ScannedRecipe, "title" | "servings" | "time" | "ingredients" | "steps" | "notes"> & {
+  /** The "double-check" notes that went with this version (not counted as a change). */
+  warnings?: string[];
+};
 export type TryHow = "start" | "edit" | "perfect" | "restore";
 export interface TryNote {
   at: number;
@@ -39,8 +42,13 @@ export const contentOf = (r: TryContent): TryContent => ({
   ingredients: r.ingredients,
   steps: r.steps,
   notes: r.notes,
+  warnings: r.warnings ?? [],
 });
-const same = (a: TryContent, b: TryContent) => JSON.stringify(contentOf(a)) === JSON.stringify(contentOf(b));
+/** The same recipe text (the "double-check" notes don't count: hiding them isn't a new try). */
+export const sameContent = (a: TryContent, b: TryContent) => {
+  const text = (r: TryContent) => JSON.stringify({ ...contentOf(r), warnings: undefined });
+  return text(a) === text(b);
+};
 
 /** The current version's note: where it started, unless a change made it. */
 export const currentNote = (r: SavedRecipe): TryNote => r.tryNote ?? { at: r.createdAt, how: "start", note: "" };
@@ -51,7 +59,7 @@ export const currentNote = (r: SavedRecipe): TryNote => r.tryNote ?? { at: r.cre
  * hand edit soon after the last one with no note (the version before that edit is kept already).
  */
 export function recordTry(before: SavedRecipe, after: SavedRecipe, how: Exclude<TryHow, "start">, note = "", now = Date.now()): SavedRecipe {
-  if (same(before, after)) return after;
+  if (sameContent(before, after)) return after;
   const cur = currentNote(before);
   const text = note.trim().slice(0, 500);
   if (how === "edit" && !text && cur.how === "edit" && now - cur.at < EDIT_GROUP_MS) return { ...after, tries: before.tries, tryNote: cur };
@@ -92,8 +100,11 @@ export function allTries(r: SavedRecipe): NumberedTry[] {
 /** Go back to an earlier try: it becomes the current version, and the version you're leaving is kept too. */
 export function restoreTry(r: SavedRecipe, index: number, now = Date.now()): SavedRecipe {
   const t = r.tries?.[index];
-  if (!t || same(r, t.recipe)) return r;
-  const out: SavedRecipe = { ...recordTry(r, { ...r, ...t.recipe }, "restore", `Went back to try ${index + 1}`, now) };
+  if (!t || sameContent(r, t.recipe)) return r;
+  // Named by its date, not its number: numbers move when old tries are let go.
+  const when = new Date(t.at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+  const note = t.how === "start" ? "Went back to where it started" : `Went back to the try from ${when}`;
+  const out: SavedRecipe = { ...recordTry(r, { ...r, ...t.recipe, warnings: t.recipe.warnings ?? [] }, "restore", note, now) };
   delete out.rating, delete out.makeAgain;
   return { ...out, ...(t.rating !== undefined && { rating: t.rating }), ...(t.makeAgain !== undefined && { makeAgain: t.makeAgain }) };
 }

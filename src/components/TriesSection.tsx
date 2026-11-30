@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SavedRecipe } from "../lib/schema";
-import { allTries, changeSummary, restoreTry, type NumberedTry } from "../lib/tries";
+import { allTries, changeSummary, restoreTry, sameContent, type NumberedTry } from "../lib/tries";
 import TryChanges from "./TryChanges";
 
 const day = (at: number) => new Date(at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
@@ -23,9 +23,20 @@ function rated(t: NumberedTry): string {
  */
 export default function TriesSection({ recipe, onSaved }: { recipe: SavedRecipe; onSaved: (r: SavedRecipe) => Promise<void> }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [error, setError] = useState("");
   const list = allTries(recipe);
   if (list.length < 2) return null;
+  async function goBack(index: number) {
+    setError("");
+    try {
+      await onSaved(restoreTry(recipe, index));
+    } catch (e) {
+      setError(`Couldn't go back: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   return (
+    <>
+    {error && <div className="callout error small">{error}</div>}
     <ol className="tries" reversed>
       {[...list].reverse().map((t) => {
         const before = list[t.n - 2];
@@ -48,8 +59,8 @@ export default function TriesSection({ recipe, onSaved }: { recipe: SavedRecipe;
                   {shown ? "Hide changes" : changeSummary(before.recipe, t.recipe)}
                 </button>
               )}
-              {!t.current && (
-                <button className="link-btn small" onClick={() => void onSaved(restoreTry(recipe, t.n - 1))}>
+              {!t.current && !sameContent(t.recipe, recipe) && (
+                <button className="link-btn small" onClick={() => void goBack(t.n - 1)}>
                   Go back to this try
                 </button>
               )}
@@ -59,5 +70,6 @@ export default function TriesSection({ recipe, onSaved }: { recipe: SavedRecipe;
         );
       })}
     </ol>
+    </>
   );
 }

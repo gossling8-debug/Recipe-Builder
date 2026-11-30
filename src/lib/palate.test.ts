@@ -32,6 +32,12 @@ describe("what you like", () => {
     expect(list.at(-1)).toBe("Newest");
   });
 
+  it("works in any alphabet: different notes aren't taken for repeats", () => {
+    addLikings(["Мне нравится острое"], "you", 1);
+    addLikings(["Не люблю кинзу", "мне нравится острое!"], "you", 2);
+    expect(palateLines()).toEqual(["Мне нравится острое", "Не люблю кинзу"]);
+  });
+
   it("ignores damaged saved data", () => {
     localStorage.setItem("recipe-builder.palate", JSON.stringify([{ text: "ok", from: "you", at: 1 }, { text: 5 }, "x"]));
     expect(palateLines()).toEqual(["ok"]);

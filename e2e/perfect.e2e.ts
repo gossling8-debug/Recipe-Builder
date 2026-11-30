@@ -33,7 +33,7 @@ test("perfect it: suggestions, the new version as try 2, the history, going back
   // The new version: what changes, then keep it.
   await box.getByRole("button", { name: "Make the new version" }).click();
   await expect(box.locator(".diff-added").filter({ hasText: "4 Tbsp butter, melted" })).toBeVisible({ timeout: 45_000 });
-  await box.getByRole("button", { name: "Keep as try 2" }).click();
+  await box.getByRole("button", { name: "Keep this version" }).click();
   await expect(page.locator(".recipe .ingredients")).toContainText("4 Tbsp butter");
   await expect(page.locator(".recipe-title")).toHaveText(title); // the cook's title stays
 
@@ -46,7 +46,9 @@ test("perfect it: suggestions, the new version as try 2, the history, going back
   await expect(page.locator(".recipe .ingredients")).not.toContainText("butter");
   tries = await openFold(page, "tries-fold");
   await expect(tries.locator(".try")).toHaveCount(3);
-  await expect(tries.locator(".try").first()).toContainText("Went back to try 1");
+  await expect(tries.locator(".try").first()).toContainText("Went back to where it started");
+  // Try 1 is the same as now, so there's nothing to go back to there; try 2 can still be brought back.
+  await expect(tries.getByRole("button", { name: "Go back to this try" })).toHaveCount(1);
   // Still there after a reload (saved with the recipe).
   await page.reload();
   tries = await openFold(page, "tries-fold");

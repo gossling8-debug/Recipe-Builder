@@ -1,7 +1,7 @@
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as z from "zod/v4";
 import { describeApiError, makeClient, requestOptions, ScanError } from "./claude";
-import { createModel } from "./createRecipe";
+import { createModel, cutOff } from "./createRecipe";
 import { RecipeSchema, sanitizeRecipe, type ScannedRecipe } from "./schema";
 import { recipeToText } from "./share";
 import { recordUsage } from "./usage";
@@ -57,6 +57,7 @@ const SUGGEST_SYSTEM = `You are a world-class chef and food scientist helping a 
 const APPLY_SYSTEM = `You are a world-class chef updating a home cook's recipe with the changes they chose. Apply exactly those changes and nothing else.
 
 - Keep everything else as it is: the same ingredients in the same order with the same amounts and names, and the same wording for steps the changes don't touch.
+- Never add anything the cook avoids, even as a garnish. If a chosen change needs one, use a good substitute instead.
 - Make the recipe add up: add any new ingredient to the list, remove one that's no longer used, update amounts in the steps to match, and update the time if the changes change it.
 - Write any new or changed step clearly, one main action each, with what to look for (doneness cues, temperatures).
 - ${SAFETY}
@@ -158,7 +159,7 @@ export async function applyImprovements(apiKey: string, recipe: ScannedRecipe, r
       messages: [{ role: "user", content: applyPrompt(recipe, request, chosen, avoid) }],
     });
   } catch (err) {
-    throw new ScanError(describeApiError(err));
+    throw new ScanError(cutOff(err) ? "The new version came back incomplete. Please try again, or choose fewer changes." : describeApiError(err));
   }
   recordUsage("perfect", m.id, response.usage);
   if (response.stop_reason === "refusal") throw new ScanError("Cardamix couldn't make those changes. Try different ones.");

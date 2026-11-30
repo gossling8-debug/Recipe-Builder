@@ -107,7 +107,7 @@ export function createModel(chosen: ModelOption = getModel()): ModelOption {
 }
 
 /** The answer was cut off (it ran out of room), so its JSON couldn't be read. */
-const cutOff = (err: unknown) => err instanceof Error && /parse structured output|Unexpected (EOF|end)|Unterminated/i.test(err.message);
+export const cutOff = (err: unknown) => err instanceof Error && /parse structured output|Unexpected (EOF|end)|Unterminated/i.test(err.message);
 
 export async function createRecipe(apiKey: string, input: CreateInput): Promise<CreatedRecipe> {
   const client = await makeClient(apiKey, "create");

@@ -305,8 +305,9 @@ export default function RecipePage({ id }: { id: string }) {
             onCancel={() => setEditing(false)}
             onDelete={() => void remove()}
             onSave={async (edited, why) => {
-              // The version before the edit stays in the recipe's history (lib/tries.ts).
-              const updated = feature("tries") ? recordTry(recipe, edited, "edit", why) : edited;
+              // The version before the edit stays in the recipe's history (lib/tries.ts). Always kept:
+              // switching "Recipe history" off only hides it, like every feature switch.
+              const updated = recordTry(recipe, edited, "edit", why);
               await saveRecipe(updated);
               void syncLabels(updated, recipe.tags ?? []);
               // Step and ingredient positions may have changed: keep only the chosen size.

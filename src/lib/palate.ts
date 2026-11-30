@@ -21,13 +21,20 @@ const valid = (x: unknown): x is Liking =>
   !!x && typeof x === "object" && typeof (x as Liking).text === "string" && ((x as Liking).from === "you" || (x as Liking).from === "cardamix") && typeof (x as Liking).at === "number";
 
 export function loadPalate(): Liking[] {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return (JSON.parse(raw) as unknown[]).filter(valid);
+    raw = localStorage.getItem(KEY);
   } catch {
-    /* blocked or damaged */
+    return memory; // storage blocked: this visit's copy
   }
-  return memory;
+  // Nothing saved (or removed by a sync from another device): nothing, not this visit's old copy.
+  if (!raw) return [];
+  try {
+    const list: unknown = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter(valid) : [];
+  } catch {
+    return []; // damaged
+  }
 }
 
 function save(list: Liking[]): Liking[] {
@@ -41,7 +48,8 @@ function save(list: Liking[]): Liking[] {
   return list;
 }
 
-const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** For spotting repeats: case, accents' forms and punctuation don't count; any alphabet works. */
+const key = (t: string) => t.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /**
  * Adds notes (trimmed, no repeats). Over the limit, the oldest notes Cardamix learned go

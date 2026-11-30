@@ -7,7 +7,8 @@ import type { Suggestion, Suggestions } from "../lib/perfect";
 import { href } from "../lib/route";
 import type { SavedRecipe, ScannedRecipe } from "../lib/schema";
 import { aiReady, getApiKey } from "../lib/settings";
-import { allTries, recordTry, triesForAi } from "../lib/tries";
+import { applySwaps } from "../lib/swaps";
+import { recordTry, triesForAi } from "../lib/tries";
 import LogoLoader from "./LogoLoader";
 import TryChanges from "./TryChanges";
 
@@ -21,6 +22,9 @@ const avoidLabels = () => {
  * ones to try, and keep the new version as the next try (lib/perfect.ts, lib/tries.ts).
  */
 export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; onSaved: (r: SavedRecipe) => Promise<void> }) {
+  // The recipe as the cook makes it: with the substitutes they chose (e.g. for foods they avoid)
+  // built in, so a new version never quietly brings back what they swapped out.
+  const asCooked = applySwaps(recipe);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState<"" | "suggest" | "apply">("");
   const [error, setError] = useState("");
@@ -41,7 +45,7 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
       const { suggestImprovements } = await import("../lib/perfect");
       const s = await suggestImprovements(getApiKey(), {
         request: wish,
-        recipe,
+        recipe: asCooked,
         tries: triesForAi(recipe),
         likes: palateLines(),
         loved: others.filter((r) => (r.rating ?? 0) >= 4 || r.makeAgain === true).map((r) => r.title),
@@ -66,7 +70,7 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
     setError("");
     try {
       const { applyImprovements } = await import("../lib/perfect");
-      setDraft(await applyImprovements(getApiKey(), recipe, result.request, picked(), avoidLabels()));
+      setDraft(await applyImprovements(getApiKey(), asCooked, result.request, picked(), avoidLabels()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -76,14 +80,22 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
   async function keep() {
     if (!draft || !result) return;
     const note = `${result.request} → ${picked().map((s) => s.title).join("; ")}`;
-    await onSaved(recordTry(recipe, { ...recipe, ...draft }, "perfect", note));
+    setBusy("apply");
+    setError("");
+    try {
+      // The chosen substitutes are now part of the recipe, so they switch themselves off (swaps.ts).
+      await onSaved(recordTry(recipe, { ...recipe, ...draft }, "perfect", note));
+    } catch (e) {
+      setError(`Couldn't save the new version: ${e instanceof Error ? e.message : String(e)}`);
+      setBusy("");
+      return;
+    }
+    setBusy("");
     setDraft(null);
     setResult(null);
     setRequest("");
     setLearned([]);
   }
-
-  const nextTry = allTries(recipe).length + 1;
 
   if (!aiReady())
     return (
@@ -184,13 +196,14 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
 
       {draft && (
         <div className="perfect-draft">
-          <h3 className="h4">Try {nextTry}: what changes</h3>
-          <TryChanges before={recipe} after={draft} />
+          <h3 className="h4">The new version: what changes</h3>
+          <TryChanges before={asCooked} after={draft} />
+          <p className="muted small">The version you have now stays in Your tries; you can go back to it.</p>
           <div className="button-row">
-            <button className="btn primary" onClick={keep}>
-              Keep as try {nextTry}
+            <button className="btn primary" onClick={keep} disabled={!!busy}>
+              Keep this version
             </button>
-            <button className="btn" onClick={() => setDraft(null)}>
+            <button className="btn" onClick={() => setDraft(null)} disabled={!!busy}>
               Discard
             </button>
           </div>

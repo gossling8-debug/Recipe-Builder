@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allTries, changeSummary, diffLines, EDIT_GROUP_MS, MAX_TRIES, recordTry, restoreTry, triesForAi } from "./tries";
+import { retakeInto } from "./retake";
 import type { SavedRecipe } from "./schema";
 
 const seg = (text: string, ingredient_index: number | null = null, amount: string | null = null) => ({ text, ingredient_index, amount });
@@ -60,9 +61,26 @@ describe("a recipe's tries", () => {
     expect(back.makeAgain).toBe(false);
     expect(back.tries).toHaveLength(2);
     expect(back.tries![1]).toMatchObject({ how: "perfect", rating: 5 });
-    expect(back.tryNote).toMatchObject({ how: "restore", note: "Went back to try 1" });
+    expect(back.tryNote).toMatchObject({ how: "restore", note: "Went back to where it started" });
     expect(back.photos).toEqual(start.photos);
     expect(restoreTry(back, 9)).toBe(back);
+    // Going back to a try that's the same as now changes nothing (and saves nothing).
+    expect(restoreTry(back, 0)).toBe(back);
+  });
+
+  it("brings back the double-check notes that went with a try, but hiding them isn't a new try", () => {
+    const warned = { ...start, warnings: ["Check the salt"] };
+    expect(recordTry(warned, { ...warned, warnings: [] }, "edit", "", T0 + 1).tries).toBeUndefined();
+    const two = recordTry(warned, { ...lessSalt(warned), warnings: ["Brine in the fridge"] }, "perfect", "x", T0 + 1000);
+    expect(restoreTry(two, 0, T0 + 2000).warnings).toEqual(["Check the salt"]);
+  });
+
+  it("keeps the old reading when the photo is retaken", () => {
+    const two = recordTry(start, lessSalt(start), "perfect", "too salty", T0 + 1000);
+    const retaken = retakeInto(two, { ...start, title: "Roast Chicken (reread)", ingredients: [ing("1", "", "chicken")] }, ["data:new"], 0, T0 + 2000);
+    expect(retaken.tries).toHaveLength(2);
+    expect(retaken.tries![1].recipe.ingredients[1].quantity).toBe("2"); // the Perfect it version
+    expect(retaken.tryNote).toMatchObject({ note: "Retook the photo" });
   });
 
   it("keeps where it started and the most recent tries when there are too many", () => {
