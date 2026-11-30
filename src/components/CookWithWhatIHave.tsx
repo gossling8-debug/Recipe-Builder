@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { kitchenLabels } from "../lib/kitchen";
+import { palateLines } from "../lib/palate";
 import { getPeople } from "../lib/autoPlan";
 import { ALLERGEN_GROUPS, isActive, loadAvoid } from "../lib/avoid";
 import { costOf, getModel } from "../lib/models";
@@ -35,6 +36,7 @@ export default function CookWithWhatIHave() {
         people: getPeople(),
         request,
         devices: kitchenLabels(),
+        likes: palateLines(),
         existingTitles: existing.map((x) => x.title),
       });
       const id = newId();

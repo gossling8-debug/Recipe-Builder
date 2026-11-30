@@ -10,6 +10,9 @@ import PlanMeal from "./PlanMeal";
 import MyNotes from "./MyNotes";
 import AddToWeek from "./AddToWeek";
 import NutritionSection from "./NutritionSection";
+import PerfectIt from "./PerfectIt";
+import TriesSection from "./TriesSection";
+import { allTries, recordTry } from "../lib/tries";
 import { ShareToFamily } from "./Family";
 import { PublishToMix } from "./Mix";
 import { markMade, unmarkMadeToday } from "../lib/made";
@@ -138,6 +141,16 @@ export default function RecipePage({ id }: { id: string }) {
     return done;
   }
   const [toast, showToast] = useToast();
+  /** A new try from Perfect it, or going back to an earlier one. */
+  async function saveTry(updated: SavedRecipe) {
+    await saveRecipe(updated);
+    // Step and ingredient positions may have changed: keep only the chosen size.
+    saveProgress(updated.id, { have: [], done: [], added: [], scale: loadProgress(updated.id).scale });
+    setRecipe(updated);
+    setViewKey((k) => k + 1);
+    window.scrollTo(0, 0);
+    showToast(`Now on try ${allTries(updated).length}`);
+  }
   // The original and its versions ("my version"), for the line under the title.
   const [versions, setVersions] = useState<SavedRecipe[]>([]);
   // Another saved recipe that looks like this one.
@@ -288,9 +301,13 @@ export default function RecipePage({ id }: { id: string }) {
         {recipe && editing && (
           <RecipeEditor
             recipe={recipe}
+            askWhy={feature("tries")}
             onCancel={() => setEditing(false)}
             onDelete={() => void remove()}
-            onSave={async (updated) => {
+            onSave={async (edited, why) => {
+              // The version before the edit stays in the recipe's history (lib/tries.ts). Always kept:
+              // switching "Recipe history" off only hides it, like every feature switch.
+              const updated = recordTry(recipe, edited, "edit", why);
               await saveRecipe(updated);
               void syncLabels(updated, recipe.tags ?? []);
               // Step and ingredient positions may have changed: keep only the chosen size.
@@ -394,6 +411,16 @@ export default function RecipePage({ id }: { id: string }) {
               }
               extra={
                 <>
+                  {feature("perfect") && (
+                    <Fold title="Perfect it" summary="Tell Cardamix what's off" className="fold-single perfect-fold">
+                      <PerfectIt recipe={recipe} onSaved={saveTry} />
+                    </Fold>
+                  )}
+                  {feature("tries") && allTries(recipe).length > 1 && (
+                    <Fold title="Your tries" summary={`${allTries(recipe).length} versions`} className="fold-single tries-fold">
+                      <TriesSection recipe={recipe} onSaved={saveTry} />
+                    </Fold>
+                  )}
                   {feature("avoid") && <Substitutes
                     recipe={recipe}
                     onSaved={async (updated) => {

@@ -41,5 +41,6 @@ export const KIND_LABELS: Record<string, string> = {
   substitutes: "Substitutes",
   pantryrecipe: "Cook with what I have", // the server lowercases the kind
   memory: "Memory typing",
+  perfect: "Perfect it",
   other: "Other",
 };

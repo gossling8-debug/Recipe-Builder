@@ -4,6 +4,33 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Perfecting a recipe: tries, Perfect it, and "What you like" (Nov 2026)
+- **Tries** (`src/lib/tries.ts`): every change to a recipe keeps the version before it, so the cook
+  sees where it started and goes back. Only the text is kept (no photos), because each recipe is one
+  cloud document with a ~1 MB limit. The first try always stays; then the most recent, 30 in all
+  and ~350 KB at most. Hand edits within 30 minutes with no note are one try, so typo fixes don't
+  pile up. A new version from Perfect it starts with no stars (it hasn't been cooked); the old
+  stars stay on the try it replaced, and going back brings that try's stars back. Hand edits keep
+  the stars. Free, like notes and ratings.
+- **Perfect it** (`src/lib/perfect.ts`, Plus): two requests. The first gets suggestions, and the
+  cook ticks the ones to try. The second writes the new version with only those changes, and the
+  cook sees what changes before keeping it. One request that returned finished versions would cost
+  more and couldn't combine the cook's picks. The cook's title, notes and labels are kept by the
+  code, not left to the AI. The server refuses this feature for free accounts already (it isn't in
+  `FREE_LIMITS`).
+- **"Food science yet to be discovered"**: the AI can't discover science, and presenting guesses as
+  fact would mislead people. It may offer at most one untested idea, always labelled "Untested
+  idea" and never ticked for the cook. Food safety (temperatures, raw eggs and meat, canning,
+  fermenting, curing, cooling, allergens) is never an experiment.
+- **"What you like"** (`src/lib/palate.ts`, synced): short notes about the cook's taste. Perfect it
+  may add up to 2 per answer, only about food (never health, religion or other personal matters).
+  Each is shown when it's learned and listed in Settings, where it can be removed. Used as a guide
+  by Perfect it, Create and Cook with what I have. Nothing hidden is kept about anyone.
+- **Not done: learning from other cooks.** It would mean using other people's data. It needs an
+  opt-in, anonymous counts with a minimum group size, and a privacy-page change, and it's only
+  useful once many people use Perfect it. Revisit then.
+- Not testable here against the real AI (its key is only on the server).
+
 ### Your kitchen: recipes Cardamix writes may use your devices, only when they suit the dish (Nov 2026)
 Setup and Settings ask which devices you have beyond the basics (air fryer, slow cooker,
 Instant Pot, stand mixer, food processor, Dutch oven, grill, sous vide; `src/lib/kitchen.ts`,

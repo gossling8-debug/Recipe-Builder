@@ -144,6 +144,10 @@ export interface SavedRecipe extends ScannedRecipe {
   madeOn?: number[];
   /** Substitutes the cook chose ("Use this"), applied on top of the original recipe. */
   swaps?: import("./swaps").Swaps;
+  /** Earlier versions of this recipe ("tries"), oldest first; the recipe itself is the latest (tries.ts). Never shared. */
+  tries?: import("./tries").RecipeTry[];
+  /** How the current version came about (tries.ts). Missing: it's where the recipe started. */
+  tryNote?: import("./tries").TryNote;
 }
 
 /** Formats an ingredient line for the ingredient list, e.g. "2 cups flour, sifted". */

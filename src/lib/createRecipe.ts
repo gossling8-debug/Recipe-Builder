@@ -61,6 +61,7 @@ Format:
 - Write clear steps, one main action each. Each step is a list of segments whose texts, joined in order, read as the step. Whenever a step adds or uses an ingredient, put the words naming it in their own segment with that ingredient's ingredient_index and the amount used in that step (e.g. "2 cups"; "half of the 1 cup" and then "remaining" if it's divided).
 - notes: null (the tips go in chef_tips). tags: 1–3 categories like "Dinner", "Dessert", "Baking", "Copycat".
 - Never use anything the cook avoids, even as a garnish; use a good substitute instead and mention it in chef_tips.
+- If the cook says what they like, lean the dish that way where it fits what they asked for; what they asked for comes first.
 - warnings: leave empty unless something genuinely needs the cook's attention.
 - If the request isn't food, or can't be made safely, return a recipe with no ingredients and explain in warnings.`;
 
@@ -70,6 +71,8 @@ export interface CreateInput {
   avoid: string[];
   /** Devices beyond the basics, e.g. ["Air fryer"] (lib/kitchen.ts). */
   devices?: string[];
+  /** "What you like" (lib/palate.ts): a guide to the cook's taste. */
+  likes?: string[];
   existingTitles: string[];
 }
 
@@ -79,6 +82,7 @@ export function createPrompt(i: CreateInput): string {
     `Servings: ${i.people}`,
     i.avoid.length ? `I avoid: ${i.avoid.join(", ")}` : "",
     i.devices?.length ? `My kitchen also has: ${i.devices.join(", ")}` : "",
+    i.likes?.length ? `What I like (a guide to my taste, not a rule): ${i.likes.join("; ")}` : "",
     i.existingTitles.length ? `Recipes I already have (don't just repeat one): ${i.existingTitles.slice(0, 150).join("; ")}` : "",
   ]
     .filter(Boolean)
@@ -103,7 +107,7 @@ export function createModel(chosen: ModelOption = getModel()): ModelOption {
 }
 
 /** The answer was cut off (it ran out of room), so its JSON couldn't be read. */
-const cutOff = (err: unknown) => err instanceof Error && /parse structured output|Unexpected (EOF|end)|Unterminated/i.test(err.message);
+export const cutOff = (err: unknown) => err instanceof Error && /parse structured output|Unexpected (EOF|end)|Unterminated/i.test(err.message);
 
 export async function createRecipe(apiKey: string, input: CreateInput): Promise<CreatedRecipe> {
   const client = await makeClient(apiKey, "create");

@@ -43,6 +43,34 @@ const recipe = () => ({
   origin: { kind: "handwritten", book: null, author: null },
 });
 
+// Perfect it: suggestions (one proven, one untested idea), then the new version with the chosen changes.
+const suggestions = () => ({
+  read: "The pie is dry because there's little fat or liquid for the flour.",
+  suggestions: [
+    { title: "Add melted butter", what_to_do: "Stir 4 Tbsp melted butter into the flour in step 1.", why: "Fat coats the flour and keeps the crumb tender.", kind: "proven" },
+    { title: "Try a spoon of miso", what_to_do: "Whisk 1 tsp white miso into the butter.", why: "Untested: its sugars and salt may deepen browning.", kind: "experiment" },
+  ],
+  learned: ["Likes a tender, moist crumb"],
+  safety: null,
+});
+const improved = () => ({
+  title: "Whatever the AI calls it",
+  servings: "Serves 4",
+  time: "30 min",
+  ingredients: [
+    { quantity: "1", unit: "cup", name: "flour", preparation: null, section: null },
+    { quantity: "4", unit: "Tbsp", name: "butter", preparation: "melted", section: null },
+  ],
+  steps: [
+    { segments: [seg("Mix the "), seg("flour", 0, "1 cup"), seg(" with the "), seg("butter", 1, "4 Tbsp"), seg(".")] },
+    { segments: [seg("Bake 20 minutes.")] },
+  ],
+  notes: null,
+  tags: ["Dessert"],
+  warnings: [],
+});
+const asks = (b, words) => JSON.stringify(b.output_config ?? {}).includes(words);
+
 http
   .createServer((req, res) => {
     if (req.url.startsWith("/test/last")) {
@@ -77,7 +105,20 @@ http
           model: b.model,
           stop_reason: "end_turn",
           stop_sequence: null,
-          content: [{ type: "text", text: JSON.stringify(amountsInSteps ? ((amountsInSteps = false), stepAmountsRecipe()) : recipe()) }],
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                asks(b, '"suggestions"')
+                  ? suggestions()
+                  : String(b.system ?? "").includes("updating a home cook's recipe")
+                    ? improved()
+                    : amountsInSteps
+                      ? ((amountsInSteps = false), stepAmountsRecipe())
+                      : recipe(),
+              ),
+            },
+          ],
           usage: { input_tokens: 2000, output_tokens: 300 },
         }),
       );

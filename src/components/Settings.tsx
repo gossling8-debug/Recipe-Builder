@@ -1,6 +1,7 @@
 import EatersSection from "./EatersSection";
 import { loadKitchen, saveKitchen } from "../lib/kitchen";
 import KitchenPicker from "./KitchenPicker";
+import PalateSection from "./PalateSection";
 import { useEffect, useRef, useState } from "react";
 import FeaturesSection from "./FeaturesSection";
 import { feature, hasPlus } from "../lib/features";
@@ -208,6 +209,8 @@ export default function Settings() {
           <p className="muted small">Recipes Cardamix writes for you can use these when they suit the dish. Everyone has a stove and oven.</p>
           <KitchenPicker value={kitchen} onChange={(ids) => (setKitchen(ids), saveKitchen(ids))} />
         </section>
+
+        <PalateSection />
 
         {feature("tastes") && <EatersSection />}
 

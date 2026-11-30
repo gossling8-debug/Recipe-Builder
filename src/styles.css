@@ -1428,3 +1428,24 @@ main.page section > .h4 { margin: 14px 0 6px; font-size: 15px; font-weight: 600;
 .shrink-list ul { list-style: none; padding: 0; margin: 8px 0 0; }
 .shrink-list li + li { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .shrink-note { margin: 4px 0 8px; }
+
+/* Perfect it, the recipe's tries, and "What you like" */
+.perfect-it textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+.perfect-suggestions { border: 0; padding: 0; margin: 12px 0; }
+.perfect-suggestion { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.perfect-suggestion input { margin-top: 4px; flex: none; }
+.experiment-badge { display: inline-block; font-size: 12px; font-weight: 600; color: var(--warn-text); border: 1px solid var(--warn); border-radius: 999px; padding: 0 8px; }
+.perfect-learned ul { margin: 6px 0 0; padding-left: 18px; }
+.tries { list-style: none; padding: 0; margin: 0; }
+.try { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.try.current .try-head strong { color: var(--accent); }
+.try .button-row { margin: 4px 0 0; gap: 16px; }
+.try-diff { margin: 4px 0 10px; padding-left: 18px; }
+.try-diff ins { text-decoration: none; background: var(--accent-soft); }
+.try-diff .diff-added::marker { content: "+  "; color: var(--accent); }
+.try-diff .diff-removed { color: var(--muted); }
+.try-diff .diff-removed::marker { content: "−  "; }
+.palate-list { list-style: none; padding: 0; margin: 8px 0; }
+.palate-list li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.palate-add { display: flex; gap: 8px; }
+.palate-add input { flex: 1; min-width: 0; }

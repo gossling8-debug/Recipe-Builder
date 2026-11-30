@@ -28,6 +28,8 @@ export type FeatureId =
   | "conversions"
   | "readAloud"
   | "versions"
+  | "tries"
+  | "perfect"
   | "freezeHalf"
   | "weekPlanner"
   | "tonight"
@@ -53,6 +55,8 @@ export const FEATURES: Feature[] = [
   { id: "conversions", name: "Conversion chart", what: "Garlic, onion and other swaps between forms.", plan: "plus", group: "Cooking" },
   { id: "readAloud", name: "Read aloud & voice", what: "Steps read out loud; say “next”, “pause”.", plan: "plus", group: "Cooking" },
   { id: "versions", name: "My own versions", what: "Copy a recipe to make your own version.", plan: "plus", group: "Cooking" },
+  { id: "tries", name: "Recipe history", what: "Every change to a recipe is kept: see where it started, each try, and go back.", plan: "free", group: "Cooking" },
+  { id: "perfect", name: "Perfect it", what: "Tell Cardamix what's off; get a chef's fixes and the food science behind them.", plan: "plus", group: "Cooking" },
   { id: "freezeHalf", name: "Double & freeze half", what: "Cook once, eat twice.", plan: "plus", group: "Planning" },
   { id: "tonight", name: "Tonight", what: "What's for dinner tonight, ideas, and what to thaw.", plan: "plus", group: "Planning" },
   { id: "weekPlanner", name: "Week planner", what: "Plan the week, Fill my week, big-meal timeline.", plan: "plus", group: "Planning" },
