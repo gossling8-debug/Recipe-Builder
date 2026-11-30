@@ -98,6 +98,7 @@ export default function OwnKeySection({ open = false }: { open?: boolean }) {
                             rewrite: "Rewritten for The Mix",
                             memory: "Memory page",
                             create: "Created recipe",
+                            perfect: "Perfect it",
                           }[u.kind]
                         }{" "}
                         ·{" "}

@@ -27,6 +27,7 @@ Rules:
 - Build the dish mainly from the pantry list. Use items marked USE SOON when they fit — that's the point — but never force in something that would make the dish worse.
 - Never use an item marked PAST DATE.
 - Never use anything the cook avoids, even as an optional garnish.
+- If the cook says what they like, lean the dish that way where it fits; what they asked for and what they have come first.
 - Salt, pepper, water and a little cooking oil can be assumed. Anything else not in the pantry goes in not_in_pantry; use at most 2 such items, and none if you can.
 - Use realistic amounts that the pantry actually has. Size it for the number of people given, and put that in servings, e.g. "Serves 4".
 - Keep it doable on a weeknight unless the cook asks for something else. Put total time (and oven temperature if any) in time.
@@ -44,6 +45,8 @@ export interface PantryPromptInput {
   existingTitles: string[];
   /** Devices beyond the basics, e.g. ["Air fryer"] (lib/kitchen.ts). */
   devices?: string[];
+  /** "What you like" (lib/palate.ts): a guide to the cook's taste. */
+  likes?: string[];
   now?: number;
 }
 
@@ -64,6 +67,7 @@ export function pantryPrompt(i: PantryPromptInput): string {
     `Cooking for: ${i.people} ${i.people === 1 ? "person" : "people"}`,
     i.avoid.length ? `I avoid: ${i.avoid.join(", ")}` : "",
     i.devices?.length ? `My kitchen also has: ${i.devices.join(", ")}` : "",
+    i.likes?.length ? `What I like (a guide to my taste, not a rule): ${i.likes.join("; ")}` : "",
     i.request.trim() ? `What I'd like: ${i.request.trim()}` : "What I'd like: anything good",
     i.existingTitles.length ? `Recipes I already have: ${i.existingTitles.slice(0, 150).join("; ")}` : "",
   ]

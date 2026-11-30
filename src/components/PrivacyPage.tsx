@@ -2,7 +2,7 @@ import Header from "./Header";
 import { href } from "../lib/route";
 import { APP_CHECK_SITE_KEY } from "../lib/firebaseConfig";
 
-export const PRIVACY_UPDATED = "November 27, 2026";
+export const PRIVACY_UPDATED = "November 30, 2026";
 const CONTACT = "https://github.com/gossling8-debug/Recipe-Builder/issues";
 
 /** Plain-language privacy policy. Keep it in step with what the app actually does. */
@@ -31,10 +31,12 @@ export default function PrivacyPage() {
         <h2 className="h3">When you use AI features</h2>
         <p>
           Reading a recipe card, importing a web page or pasted text, nutrition estimates, substitutes, receipt import, “Cook with what
-          I have”, “Create a recipe” and typing out a cookbook memory page send what's needed for that task to Anthropic's Claude service.
+          I have”, “Create a recipe”, “Perfect it” and typing out a cookbook memory page send what's needed for that task to Anthropic's Claude service.
           That can include photos, screenshots or video frames you choose, recipe text, a web address, what you ask to have created, pantry
           items, how many people you cook for, foods you avoid, and — for the two features that create recipes — the kitchen devices
-          you've ticked and the names of your saved recipes, so it doesn't suggest one you already have. Receipt import also sends the names on your shopping list, so what you
+          you've ticked, your “What you like” notes and the names of your saved recipes, so it doesn't suggest one you already have.
+          “Perfect it” sends the recipe, what you'd like to be different, the recipe's earlier versions and how you rated them, your
+          “What you like” notes, foods you avoid, your kitchen devices, and the names of recipes you rated highly or low. Receipt import also sends the names on your shopping list, so what you
           bought can be ticked off; nutrition estimates also send the recipe's original card photos, if it has any, so nutrition facts
           printed on the card are used. It passes through Cardamix's server, which checks that you're signed in and records how much AI
           you've used this month — the cost and how many times you used each feature, not what you sent; the content isn't stored
@@ -50,8 +52,8 @@ export default function PrivacyPage() {
         <p>
           Cardamix needs an account, so your recipes are never only on one phone. Your email address and account are handled by
           Google Firebase Authentication. Passwords are
-          stored by Google in scrambled (hashed) form; neither the app nor its developer can see them. Your recipes, photos, lists and
-          settings are copied to Google Cloud Firestore so they can sync between your devices. A few things stay only on the phone where
+          stored by Google in scrambled (hashed) form; neither the app nor its developer can see them. Your recipes (with their earlier versions), photos, lists and
+          settings, including your “What you like” notes, are copied to Google Cloud Firestore so they can sync between your devices. A few things stay only on the phone where
           you set them: your Anthropic API key, the app lock, the name you last published to The Mix under, and small preferences like
           tips you've dismissed. Data is encrypted in transit and at rest by Google.
         </p>
@@ -83,7 +85,7 @@ export default function PrivacyPage() {
         <p>
           Recipes, memories, photos and ratings you add to a shared cookbook (including its cover page), and the display name you
           choose, are visible to everyone in that cookbook. If you leave the name blank, the part of your email address before the @ is
-          used instead. Your own recipe box, photos and notes are not shared. Anyone with a cookbook's invite link can join it, so share links only with people
+          used instead. Your own recipe box, photos, notes, a recipe's earlier versions and your “What you like” notes are not shared. Anyone with a cookbook's invite link can join it, so share links only with people
           you trust.
         </p>
 
@@ -120,7 +122,7 @@ export default function PrivacyPage() {
         <h2 className="h3">The Mix</h2>
         <p>
           A recipe you publish to The Mix — the recipe as you cook it, the name you publish under and when you published it — can be seen
-          by anyone with a Cardamix account. Your email, account and photos and notes are never published: which recipes are yours is
+          by anyone with a Cardamix account. Your email, account, photos, notes, a recipe's earlier versions and your “What you like” notes are never published: which recipes are yours is
           kept privately, so a recipe published anonymously (“by Anonymous cook”) can't be traced to you or linked to your other recipes. Recipes from a website are published as a
           title and a link only. Ratings and reports are kept privately by Cardamix's server: everyone sees only the totals, never who gave
           them. Report reasons can be read only by the app's administrators, who can take down any recipe. To rate or report, your email

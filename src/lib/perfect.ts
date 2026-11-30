@@ -1,0 +1,170 @@
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import * as z from "zod/v4";
+import { describeApiError, makeClient, requestOptions, ScanError } from "./claude";
+import { createModel } from "./createRecipe";
+import { RecipeSchema, sanitizeRecipe, type ScannedRecipe } from "./schema";
+import { recipeToText } from "./share";
+import { recordUsage } from "./usage";
+
+/**
+ * "Perfect it": the cook says what they'd like to be different about a recipe; Cardamix,
+ * as a chef and food scientist, suggests a few specific changes and why they work. The
+ * cook ticks the ones they want and Cardamix writes the new version (a second request),
+ * which becomes the next try (tries.ts) once they keep it.
+ *
+ * Untested ideas are allowed but always marked as experiments; food safety never is one.
+ * What Cardamix learns about the cook's taste comes back in `learned` and is shown to them
+ * and kept in "What you like" (palate.ts), where they can remove it (docs/DECISIONS.md).
+ */
+export const SuggestionsSchema = z.object({
+  read: z.string().describe("1–2 plain sentences: what most likely causes what the cook describes (which ingredient, ratio, technique, heat or timing)."),
+  suggestions: z
+    .array(
+      z.object({
+        title: z.string().describe('A short name for the change, e.g. "Brine the chicken first".'),
+        what_to_do: z.string().describe("1–3 sentences: exactly what to change, with amounts, times, temperatures and which step."),
+        why: z.string().describe("2–3 plain sentences: the chef's reasoning and the food science behind it."),
+        kind: z
+          .enum(["proven", "experiment"])
+          .describe('"proven" for established technique and food science; "experiment" for an untested idea reasoned from food science.'),
+      }),
+    )
+    .describe("2–4 changes, the most likely to help first. At most one experiment."),
+  learned: z
+    .array(z.string())
+    .describe(
+      'Up to 2 short notes about this cook\'s taste that their request or history clearly shows and "What I like" doesn\'t already say, e.g. "Likes a crisp crust". Only about food and cooking. Empty if nothing new.',
+    ),
+  safety: z.string().nullable().describe("If what the cook asked for would be unsafe, say why and the safe way to get what they want; otherwise null."),
+});
+export type Suggestions = z.infer<typeof SuggestionsSchema>;
+export type Suggestion = Suggestions["suggestions"][number];
+
+const SAFETY = `Food safety is never an experiment. Safe internal temperatures (e.g. chicken 165°F / 74°C, ground meat 160°F / 71°C, whole cuts of pork, beef and lamb 145°F / 63°C with a rest, fish 145°F / 63°C), handling raw or undercooked eggs, meat and fish, cooling and storing, canning and preserving, fermenting and curing, and allergens always follow established guidance from food-safety authorities. An experiment must stay inside it.`;
+
+const SUGGEST_SYSTEM = `You are a world-class chef and food scientist helping a home cook perfect one of their recipes. They tell you what they'd like to be different; you work out why it happens and how to fix it.
+
+- Diagnose first, like a chef tasting the dish: which ingredient, ratio, technique, heat level or timing most likely causes what the cook describes. Put that in read.
+- Then suggest 2–4 specific changes that address it, the most likely to help first. Each one concrete: exact amounts, times, temperatures and which step changes. Prefer the smallest change that fixes it; keep the dish recognisably itself.
+- Explain why each works: the chef's reasoning and the food science (browning, emulsions, gluten, starch, protein coagulation, salt and osmosis, acidity, carryover heat, moisture and evaporation…), in plain language.
+- Established technique and food science are "proven". You may also offer at most one idea beyond what's established: an untested combination or technique a curious chef might try, reasoned from food science. Mark it "experiment" and say honestly in why what's uncertain about it. Never present an experiment as established fact, and never invent studies, sources, names or numbers.
+- ${SAFETY} If the cook asks for something unsafe, explain in safety and suggest a safe way to get what they want.
+- Learn from the earlier tries: they show what was already changed and how it was rated. Don't suggest again what didn't help; build on what did.
+- Respect the cook: never use anything they avoid. Equipment: what most kitchens have, plus any devices listed under "My kitchen also has"; never one that isn't listed. "What I like" and the recipes they loved or didn't are a guide to their taste, not a rule.
+- learned: up to 2 short notes about this cook's taste that the request or history clearly shows, only about food and cooking (never health, religion or other personal matters), and not already in "What I like". Empty if nothing new is clear.
+- If the request isn't about the recipe, or there's nothing to improve, say so in read and return no suggestions.`;
+
+const APPLY_SYSTEM = `You are a world-class chef updating a home cook's recipe with the changes they chose. Apply exactly those changes and nothing else.
+
+- Keep everything else as it is: the same ingredients in the same order with the same amounts and names, and the same wording for steps the changes don't touch.
+- Make the recipe add up: add any new ingredient to the list, remove one that's no longer used, update amounts in the steps to match, and update the time if the changes change it.
+- Write any new or changed step clearly, one main action each, with what to look for (doneness cues, temperatures).
+- ${SAFETY}
+- Each step is a list of segments whose texts, joined in order, read as the step. Whenever a step adds or uses an ingredient, put the words naming it in their own segment with that ingredient's ingredient_index and the amount used in that step.
+- notes: null. tags: as given. warnings: empty unless something genuinely needs the cook's attention.`;
+
+export interface PerfectInput {
+  request: string;
+  recipe: ScannedRecipe;
+  /** Earlier tries in a few words each (tries.ts triesForAi). */
+  tries: string[];
+  /** "What you like" (palate.ts). */
+  likes: string[];
+  /** Titles of recipes the cook rated highly or said they'd make again, and ones they didn't like. */
+  loved: string[];
+  disliked: string[];
+  avoid: string[];
+  devices: string[];
+}
+
+export function perfectPrompt(i: PerfectInput): string {
+  return [
+    `What I'd like to be different: ${i.request.trim()}`,
+    "",
+    "The recipe now:",
+    recipeToText(i.recipe, 1),
+    "",
+    i.tries.length ? `Earlier tries, oldest first:\n${i.tries.join("\n")}` : "",
+    i.likes.length ? `What I like: ${i.likes.join("; ")}` : "",
+    i.loved.length ? `Recipes I loved: ${i.loved.slice(0, 10).join("; ")}` : "",
+    i.disliked.length ? `Recipes I didn't like: ${i.disliked.slice(0, 10).join("; ")}` : "",
+    i.avoid.length ? `I avoid: ${i.avoid.join(", ")}` : "",
+    i.devices.length ? `My kitchen also has: ${i.devices.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+export function applyPrompt(recipe: ScannedRecipe, request: string, chosen: Suggestion[], avoid: string[] = []): string {
+  const list = recipe.ingredients.map((ing, i) => `[${i}] ${[ing.quantity, ing.unit, ing.name, ing.preparation].filter(Boolean).join(" ")}`);
+  return [
+    `What I wanted to be different: ${request.trim()}`,
+    "",
+    "The changes to make:",
+    ...chosen.map((s, i) => `${i + 1}. ${s.title}: ${s.what_to_do}`),
+    "",
+    avoid.length ? `I avoid: ${avoid.join(", ")}\n` : "",
+    "Ingredients now (numbered):",
+    ...list,
+    "",
+    "The recipe now:",
+    recipeToText(recipe, 1),
+  ].join("\n");
+}
+
+/** Keep suggestions that say something, at most 4, at most one experiment. */
+export function cleanSuggestions(s: Suggestions): Suggestions {
+  let experiments = 0;
+  const suggestions = s.suggestions
+    .filter((x) => x.title.trim() && x.what_to_do.trim())
+    .filter((x) => x.kind !== "experiment" || experiments++ === 0)
+    .slice(0, 4);
+  return { ...s, suggestions, learned: s.learned.map((l) => l.trim()).filter(Boolean).slice(0, 2), safety: s.safety?.trim() || null };
+}
+
+export async function suggestImprovements(apiKey: string, input: PerfectInput): Promise<Suggestions> {
+  const client = await makeClient(apiKey, "perfect");
+  const m = createModel();
+  let response;
+  try {
+    response = await client.beta.messages.parse({
+      ...requestOptions(m),
+      max_tokens: 8000,
+      output_config: { effort: "medium", format: betaZodOutputFormat(SuggestionsSchema) },
+      system: SUGGEST_SYSTEM,
+      messages: [{ role: "user", content: perfectPrompt(input) }],
+    });
+  } catch (err) {
+    throw new ScanError(describeApiError(err));
+  }
+  recordUsage("perfect", m.id, response.usage);
+  if (response.stop_reason === "refusal") throw new ScanError("Cardamix couldn't help with that one. Try asking a different way.");
+  if (!response.parsed_output) throw new ScanError("Cardamix couldn't read the answer. Please try again.");
+  return cleanSuggestions(response.parsed_output);
+}
+
+/** The recipe with the chosen changes made. Its title, notes and labels stay the cook's. */
+export async function applyImprovements(apiKey: string, recipe: ScannedRecipe, request: string, chosen: Suggestion[], avoid: string[]): Promise<ScannedRecipe> {
+  const client = await makeClient(apiKey, "perfect");
+  const m = createModel();
+  let response;
+  try {
+    response = await client.beta.messages.parse({
+      ...requestOptions(m),
+      max_tokens: 16000,
+      output_config: { effort: "medium", format: betaZodOutputFormat(RecipeSchema) },
+      system: APPLY_SYSTEM,
+      messages: [{ role: "user", content: applyPrompt(recipe, request, chosen, avoid) }],
+    });
+  } catch (err) {
+    throw new ScanError(describeApiError(err));
+  }
+  recordUsage("perfect", m.id, response.usage);
+  if (response.stop_reason === "refusal") throw new ScanError("Cardamix couldn't make those changes. Try different ones.");
+  if (response.stop_reason === "max_tokens") throw new ScanError("The new version came back incomplete. Please try again.");
+  const out = response.parsed_output;
+  if (!out || out.ingredients.length === 0 || out.steps.length === 0) throw new ScanError("Cardamix couldn't make the new version. Please try again.");
+  const clean = sanitizeRecipe(out);
+  return { ...clean, title: recipe.title, notes: recipe.notes, tags: recipe.tags, warnings: clean.warnings.slice(0, 3) };
+}

@@ -16,7 +16,10 @@ let nextKey = 1;
 /** Edit every part of a recipe. Steps are edited as text with [ingredient: amount] tags. */
 export default function RecipeEditor(props: {
   recipe: SavedRecipe;
-  onSave: (r: SavedRecipe) => Promise<void>;
+  /** `why`: what the cook said they changed, for the recipe's history (only with askWhy). */
+  onSave: (r: SavedRecipe, why: string) => Promise<void>;
+  /** Ask "What did you change, and why?" for the recipe's tries (lib/tries.ts). */
+  askWhy?: boolean;
   onCancel: () => void;
   onDelete: () => void;
   /** Wording for the delete button (a cookbook recipe is removed, not deleted). */
@@ -28,6 +31,7 @@ export default function RecipeEditor(props: {
   const [time, setTime] = useState(recipe.time ?? "");
   const [notes, setNotes] = useState(recipe.notes ?? "");
   const [keepWarnings, setKeepWarnings] = useState(true);
+  const [why, setWhy] = useState("");
   const [tags, setTags] = useState<string[]>(recipe.tags ?? []);
   const [rows, setRows] = useState<Row[]>(() =>
     recipe.ingredients.map((ing) => ({ key: nextKey++, ...ingredientToFields(ing), section: ing.section })),
@@ -83,7 +87,7 @@ export default function RecipeEditor(props: {
     setSaving(true);
     setError("");
     try {
-      await props.onSave({ ...recipe, ...edited });
+      await props.onSave({ ...recipe, ...edited }, why.trim());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -189,6 +193,13 @@ export default function RecipeEditor(props: {
         <label className="check-line">
           <input type="checkbox" checked={!keepWarnings} onChange={(e) => setKeepWarnings(!e.target.checked)} />
           <span>I've checked it — remove the “Double-check” notes</span>
+        </label>
+      )}
+
+      {props.askWhy && (
+        <label className="field">
+          <span>What did you change, and why? (optional, for this recipe's history)</span>
+          <input className="text-input" maxLength={300} placeholder="e.g. less salt, it was too salty" value={why} onChange={(e) => setWhy(e.target.value)} />
         </label>
       )}
 

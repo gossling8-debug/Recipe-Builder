@@ -16,6 +16,7 @@ the list for the next audit.
 | D6 | The owner dashboard shows counts only — never who. | `functions/lib/stats.js` | `functions/lib/stats.test.js`; `e2e/owner.e2e.ts` |
 | D7 | Error reports hold no account id or recipe text. | `firestore.rules` `errors` | rules test "error reports" |
 | D8 | Who published an anonymous Mix recipe stays private. | `firestore.rules` `mixOwners` | rules test "only the publisher edits…" |
+| D9 | A recipe's earlier versions ("tries") and your "What you like" notes stay on your account: sharing to a cookbook, The Mix or a link copies only the recipe's text. | `src/lib/family.ts` `shareable`, `src/lib/mix.ts` `publishable`, `src/lib/link.ts` (field lists) | Design; **no dedicated test** |
 
 ## Plans and money
 
@@ -35,6 +36,8 @@ the list for the next audit.
 |---|---|---|---|
 | A1 | AI answers must fit the strict recipe format and are shown as plain text (no raw HTML anywhere in the app). | `src/lib/claude.ts` (schema output); React escaping | CodeQL scanning; **no dedicated test** |
 | A2 | Your own Anthropic key goes from your phone straight to Anthropic, never through Cardamix's server. | `src/lib/claude.ts` `makeClient` | Design; **no dedicated test** |
+| A3 | Perfect it marks untested ideas as "Untested idea" (at most one per answer), and food safety is never an experiment. | `src/lib/perfect.ts` (instructions, `cleanSuggestions`) | `src/lib/perfect.test.ts` (one experiment kept); `e2e/perfect.e2e.ts` (badge shown, not ticked for you); the instructions themselves **can't be tested here** (the AI key is only on the server) |
+| A4 | Nothing is learned about you that you can't see: what Perfect it learns is shown when it's learned and listed in Settings → What you like, where you can remove it. | `src/components/PerfectIt.tsx`, `src/components/PalateSection.tsx`, `src/lib/palate.ts` | `e2e/perfect.e2e.ts`; `src/lib/palate.test.ts` |
 
 ## Safety for people using the app
 
