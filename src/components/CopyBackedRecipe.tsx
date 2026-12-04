@@ -18,6 +18,8 @@ import { freezeHalfIfPlanned } from "../lib/leftovers";
 import { recipeLink } from "../lib/link";
 import { markMade, unmarkMadeToday } from "../lib/made";
 import { restore, useForRecipe, type PantryItem } from "../lib/pantry";
+import { recordUse, takeUse } from "../lib/pantryUse";
+import { dayKey } from "../lib/week";
 import { loadProgress, saveProgress } from "../lib/progress";
 import { href, navigate } from "../lib/route";
 import type { SavedRecipe, ScannedRecipe } from "../lib/schema";
@@ -197,8 +199,9 @@ export default function CopyBackedRecipe(props: {
   const madeIt = run(async () => {
     if (made) return;
     const copy = myCopy ?? (await saveCopy());
-    const { changes, undo } = useForRecipe(recipe, loadProgress(copy.id).scale);
+    const { changes, undo, used } = useForRecipe(recipe, loadProgress(copy.id).scale);
     rememberMade(copy.id, { at: Date.now(), undo });
+    recordUse(copy.id, dayKey(new Date()), used); // so "Undo made" later can put it back
     const updated = markMade(copy);
     if (updated !== copy) await updateCopy(updated);
     const froze = freezeHalf(copy);
@@ -211,6 +214,7 @@ export default function CopyBackedRecipe(props: {
   const undoMade = run(async () => {
     if (!made || !myCopy) return;
     restore(made.undo);
+    takeUse(myCopy.id, dayKey(new Date(made.at))); // already put back
     rememberMade(myCopy.id, null);
     await updateCopy(unmarkMadeToday(myCopy));
     showToast("Pantry change undone");

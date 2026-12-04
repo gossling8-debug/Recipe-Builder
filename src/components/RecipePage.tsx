@@ -21,6 +21,8 @@ import FreezeHalf from "./FreezeHalf";
 import ThawNote from "./ThawNote";
 import { clearPlan, getPlan } from "../lib/plan";
 import { restore, useForRecipe, type PantryItem } from "../lib/pantry";
+import { recordUse, takeUse } from "../lib/pantryUse";
+import { dayKey } from "../lib/week";
 import { TimerBar, useTimers } from "./Timers";
 import { activeSwaps, applySwaps } from "../lib/swaps";
 import { loadProgress, saveProgress } from "../lib/progress";
@@ -117,8 +119,10 @@ export default function RecipePage({ id }: { id: string }) {
   };
   function madeIt() {
     if (!recipe || made) return;
-    const { changes, undo } = useForRecipe(applySwaps(recipe), loadProgress(recipe.id).scale);
+    const { changes, undo, used } = useForRecipe(applySwaps(recipe), loadProgress(recipe.id).scale);
     rememberMade({ at: Date.now(), undo });
+    // So "Undo made" later (Week or History) can put exactly this back.
+    recordUse(recipe.id, dayKey(new Date()), used);
     const updated = markMade(recipe);
     if (updated !== recipe) {
       setRecipe(updated);
@@ -355,6 +359,7 @@ export default function RecipePage({ id }: { id: string }) {
               onMade={feature("pantry") ? madeIt : undefined}
               made={made && { at: made.at, onUndo: () => {
                   restore(made.undo);
+                  takeUse(recipe.id, dayKey(new Date(made.at))); // already put back
                   rememberMade(null);
                   const updated = unmarkMadeToday(recipe);
                   setRecipe(updated);

@@ -32,6 +32,19 @@ export function markMade(r: SavedRecipe, now = Date.now()): SavedRecipe {
   return madeToday(r, now) ? r : { ...r, madeOn: [...(r.madeOn ?? []), now] };
 }
 
+/** Whether it was made on the day of `at` (any time that day). */
+export const madeThatDay = (r: Pick<SavedRecipe, "madeOn" | "cookLog">, at: number) => madeDays(r).some((ms) => dayKey(ms) === dayKey(at));
+
+/** Marks it made on a day (`at` is any time that day, e.g. noon), unless that day is already counted. Never a future day. */
+export function markMadeOn(r: SavedRecipe, at: number, now = Date.now()): SavedRecipe {
+  const tomorrow = new Date(now);
+  tomorrow.setHours(24, 0, 0, 0);
+  if (at >= tomorrow.getTime() || madeThatDay(r, at)) return r;
+  // Noon today, picked at 9am: not a time still to come.
+  const when = Math.min(at, now);
+  return { ...r, madeOn: [...(r.madeOn ?? []), when].sort((a, b) => a - b) };
+}
+
 /** Removes today's "made" mark (cooking-mode times are kept). */
 export function unmarkMadeToday(r: SavedRecipe, now = Date.now()): SavedRecipe {
   return { ...r, madeOn: (r.madeOn ?? []).filter((ms) => dayKey(ms) !== dayKey(now)) };

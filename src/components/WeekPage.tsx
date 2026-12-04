@@ -8,6 +8,7 @@ import Header from "./Header";
 import Icon from "./Icon";
 import { useToast } from "./Toast";
 import { listRecipes } from "../lib/db";
+import PastMeals from "./PastMeals";
 import { Loading } from "./LogoLoader";
 import { href } from "../lib/route";
 import { addToShopping } from "../lib/shopping";
@@ -601,6 +602,16 @@ export default function WeekPage() {
           >
             {drag.title}
           </div>
+        )}
+        {recipes && (
+          <PastMeals
+            recipes={recipes}
+            onRecipeSaved={(r) => setRecipes((all) => (all ?? []).map((x) => (x.id === r.id ? r : x)))}
+            onMessage={(m) => {
+              setWeek(loadWeek()); // a meal moved from an earlier day
+              showToast(m);
+            }}
+          />
         )}
         {planned > 0 && (
           <>

@@ -157,14 +157,23 @@ export interface UseResult {
   left: string; // "≈ 3 lb left" or "used up"
 }
 
+/** How much of each pantry item a recipe used (pantry key → name and amount), so it can be put back later. */
+export type UsedAmounts = Record<string, { name: string; qty: Qty }>;
+
 /**
  * Subtracts a recipe's ingredients (at the size made) from the pantry.
- * Returns what changed plus a snapshot to undo it.
+ * Returns what changed, a snapshot to undo it right away, and how much was used
+ * (to put back later: pantryUse.ts). With `preview`, nothing is saved.
  */
-export function useForRecipe(recipe: ScannedRecipe, scale: number): { changes: UseResult[]; undo: Record<string, PantryItem | null> } {
+export function useForRecipe(
+  recipe: ScannedRecipe,
+  scale: number,
+  opts: { preview?: boolean } = {},
+): { changes: UseResult[]; undo: Record<string, PantryItem | null>; used: UsedAmounts } {
   const pantry = { ...loadPantry() };
   const changes: UseResult[] = [];
   const undo: Record<string, PantryItem | null> = {};
+  const taken: UsedAmounts = {};
   const rescued: Omit<Rescued, "at">[] = [];
   for (const ing of recipe.ingredients) {
     const key = nameKey(ingredientName(ing));
@@ -179,6 +188,10 @@ export function useForRecipe(recipe: ScannedRecipe, scale: number): { changes: U
     const fresh = item.useBy !== undefined ? freshness(item.useBy) : "ok";
     const usedHere = subtract(item.qty, left, ing.name);
     if ((fresh === "today" || fresh === "soon") && usedHere && !isEmpty(usedHere)) rescued.push({ key, name: item.name, qty: usedHere });
+    if (usedHere && !isEmpty(usedHere)) {
+      const before = taken[key];
+      taken[key] = { name: item.name, qty: before ? (add(before.qty, usedHere, ing.name) ?? before.qty) : usedHere };
+    }
     if (isEmpty(left)) {
       delete pantry[key];
       changes.push({ name: item.name, left: "used up" });
@@ -187,9 +200,33 @@ export function useForRecipe(recipe: ScannedRecipe, scale: number): { changes: U
       changes.push({ name: item.name, left: `≈ ${formatQty(left)} left` });
     }
   }
+  if (opts.preview) return { changes, undo, used: taken };
   savePantry(pantry);
   noteRescued(rescued);
-  return { changes, undo };
+  return { changes, undo, used: taken };
+}
+
+/**
+ * Adds amounts back (a meal marked as made by mistake). Added to what's there now, so
+ * anything bought since stays; an item that was used up comes back. Items whose amount
+ * is now unknown, or in units that can't be added, are left as they are.
+ */
+export function putBack(used: UsedAmounts): string[] {
+  const p = { ...loadPantry() };
+  const back: string[] = [];
+  forgetRescued(Object.keys(used));
+  for (const [key, { name, qty }] of Object.entries(used)) {
+    const now = p[key];
+    if (!now) p[key] = { key, name, qty, updatedAt: Date.now() };
+    else if (now.qty) {
+      const sum = add(now.qty, qty, name);
+      if (!sum) continue;
+      p[key] = { ...now, qty: sum, updatedAt: Date.now() };
+    } else continue;
+    back.push(name);
+  }
+  savePantry(p);
+  return back;
 }
 
 export function restore(undo: Record<string, PantryItem | null>): void {

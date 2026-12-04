@@ -4,6 +4,18 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Fixing past meals and the pantry (Dec 2026)
+"Earlier this week" (Week page) and "Made it on another day…" (recipe page) mark a meal made
+after the fact. Taking what it used out of the pantry is a ticked choice, with the change shown
+first, because the cook may have already fixed the pantry by hand; taking it twice would be
+worse than not at all. It's taken from today's pantry (we don't keep a pantry history to go
+back to). Whenever Cardamix takes from the pantry for a meal, it remembers how much
+(`src/lib/pantryUse.ts`, synced, kept 30 days), so undoing "made" later puts exactly that back,
+added to what's there now. Restoring the old amounts instead would erase anything bought since.
+The 12-hour undo right after "I made this" (or cooking mode's pantry update) still restores the
+snapshot, as before. A meal marked with "Made it today" (no pantry change), before this change,
+or more than 30 days ago has nothing to put back; its undo only removes the mark.
+
 ### Perfecting a recipe: tries, Perfect it, and "What you like" (Nov 2026)
 - **Tries** (`src/lib/tries.ts`): every change to a recipe keeps the version before it, so the cook
   sees where it started and goes back. Only the text is kept (no photos), because each recipe is one
