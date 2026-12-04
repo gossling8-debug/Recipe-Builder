@@ -1,8 +1,9 @@
 import RecipeTips from "./RecipeTips";
+import { impliedByStep } from "../lib/stepIngredients";
 import Fold from "./Fold";
 import { feature } from "../lib/features";
 import { unusedIngredients, type ScannedRecipe } from "../lib/schema";
-import { formatNumber, scaleAmount, stepAmount } from "../lib/quantity";
+import { formatNumber, scaleAmount, scaleNote, stepAmount } from "../lib/quantity";
 import { listLine } from "../lib/stepAmounts";
 import { toggleIn, useProgress } from "../lib/progress";
 import Icon from "./Icon";
@@ -112,7 +113,10 @@ export default function RecipeView({
     else groups.push({ section: ing.section, items: [i] });
   });
 
-  const unused = unusedIngredients(recipe);
+  // "Combine all ingredients": which ones, per step (lib/stepIngredients.ts). Those aren't "not mentioned".
+  const implied = impliedByStep(recipe, scale);
+  const impliedAt = new Set(implied.flat().map((x) => x.index));
+  const unused = unusedIngredients(recipe).filter((i) => !impliedAt.has(i));
   const avoided = feature("avoid") ? findAvoided(recipe.ingredients, loadAvoid(), new Set(swaps.keys())) : [];
   const avoidedAt = new Map(avoided.map((m) => [m.index, m.reasons]));
   // List lines with no amount: what the steps use (lib/stepAmounts.ts).
@@ -387,6 +391,7 @@ export default function RecipeView({
               <span className="step-num" aria-hidden>
                 {done.has(si) ? <Icon name="check" size={16} /> : si + 1}
               </span>
+              <div className="step-body">
               <p>
                 {step.segments.map((seg, k) =>
                   seg.ingredient_index === null ? (
@@ -407,6 +412,19 @@ export default function RecipeView({
                   ),
                 )}
               </p>
+              {implied[si]?.length > 0 && (
+                <p className="step-implied small">
+                  <span className="muted">That's: </span>
+                  {implied[si].map((x, k) => (
+                    <span key={x.index}>
+                      {k > 0 && "; "}
+                      {x.amount && <strong>{x.amount}</strong>} {x.name}
+                      {x.note && <span className="muted">, {scaleNote(x.note, scale)}</span>}
+                    </span>
+                  ))}
+                </p>
+              )}
+              </div>
             </li>
           ))}
         </ol>

@@ -9,7 +9,7 @@ import { href } from "../lib/route";
 import type { SavedRecipe } from "../lib/schema";
 import { shareText } from "../lib/share";
 import { applySwaps } from "../lib/swaps";
-import { boughtWhen, loadPantry, recordPurchase, setItem, statusFor } from "../lib/pantry";
+import { boughtWhen, canNote, loadPantry, recordPurchase, setItem, statusFor } from "../lib/pantry";
 import { legacyNameKey } from "../lib/shopping";
 import { formatQty } from "../lib/qty";
 import { convertText, useUnits } from "../lib/units";
@@ -458,11 +458,11 @@ function PantryNote({ status }: { status: ReturnType<typeof statusFor> | undefin
       </span>
     );
   if (status.kind === "enough")
-    return <span className="pantry-note ok">Pantry: ≈ {formatQty(status.item.qty!)} left{from} — enough</span>;
+    return <span className="pantry-note ok">Pantry: ≈ {formatQty(status.item.qty!)}{canNote(status.item)} left{from} — enough</span>;
   if (status.kind === "some")
     return (
       <span className="pantry-note">
-        Pantry: ≈ {formatQty(status.item.qty!)} left{from} — buy ≈ {formatQty(status.short)} more
+        Pantry: ≈ {formatQty(status.item.qty!)}{canNote(status.item)} left{from} — buy ≈ {formatQty(status.short)}{canNote(status.item, status.short)} more
       </span>
     );
   return (

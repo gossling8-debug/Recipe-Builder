@@ -1462,3 +1462,11 @@ main.page section > .h4 { margin: 14px 0 6px; font-size: 15px; font-weight: 600;
 .pantry-preview { margin: 0 0 6px; padding-left: 20px; overflow-wrap: anywhere; }
 .made-other-day { margin: 8px 0; }
 .made-note { margin: 6px 0; }
+
+/* "Use soon": ✕ to hide an alert */
+.use-soon li { position: relative; padding-right: 48px; }
+.use-soon-hide { position: absolute; top: 4px; right: 0; color: var(--muted); font-size: 18px; }
+
+/* "Combine all ingredients": which ones (stepIngredients.ts) */
+.step-body { min-width: 0; overflow-wrap: anywhere; }
+.steps li p.step-implied { margin-top: 6px; font-size: 15px; line-height: 1.5; }

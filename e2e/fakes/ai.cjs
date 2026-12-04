@@ -7,6 +7,7 @@ let unclear = false; // /test/unclear?on=1: the next reading says part of the ca
 let nextTags = null; // /test/tags?t=Dinner,Beef: the next reading's labels
 let lastMessage = ""; // /test/last: the text of the last request's user message
 let amountsInSteps = false; // /test/stepamounts: the next reading lists salt and oil with no amount; the steps give them
+let combineAll = false; // /test/combineall: the next reading has a step that says "combine all ingredients" and names none of them
 const seg = (text, ingredient_index = null, amount = null) => ({ text, ingredient_index, amount });
 const stepAmountsRecipe = () => ({
   title: `Skillet Pasta ${++n}`,
@@ -26,6 +27,27 @@ const stepAmountsRecipe = () => ({
   tags: ["Dinner"],
   warnings: [],
   origin: { kind: "magazine", book: null, author: null },
+});
+
+const combineAllRecipe = () => ({
+  title: `Taco Casserole ${++n}`,
+  servings: "Serves 4",
+  time: null,
+  ingredients: [
+    { quantity: "12", unit: "oz", name: "ground beef", preparation: null, section: null },
+    { quantity: "1", unit: "cup", name: "salsa", preparation: null, section: null },
+    { quantity: "2", unit: "(15 oz) cans", name: "black beans", preparation: "drained", section: null },
+    { quantity: "3", unit: "Tbsp", name: "cheese", preparation: null, section: null },
+  ],
+  steps: [
+    { segments: [seg("Brown the "), seg("ground beef", 0, "12 oz"), seg(".")] },
+    { segments: [seg("In a casserole dish, combine all ingredients & top with "), seg("cheese", 3, "3 Tbsp"), seg(".")] },
+    { segments: [seg("Bake 20 minutes.")] },
+  ],
+  notes: null,
+  tags: ["Dinner"],
+  warnings: [],
+  origin: { kind: "typed", book: null, author: null },
 });
 
 const recipe = () => ({
@@ -78,6 +100,10 @@ http
       if (req.url.includes("reset=1")) lastMessage = "";
       return res.end(out);
     }
+    if (req.url.startsWith("/test/combineall")) {
+      combineAll = true;
+      return res.end("ok");
+    }
     if (req.url.startsWith("/test/stepamounts")) {
       amountsInSteps = true;
       return res.end("ok");
@@ -115,7 +141,9 @@ http
                     ? improved()
                     : amountsInSteps
                       ? ((amountsInSteps = false), stepAmountsRecipe())
-                      : recipe(),
+                      : combineAll
+                        ? ((combineAll = false), combineAllRecipe())
+                        : recipe(),
               ),
             },
           ],
