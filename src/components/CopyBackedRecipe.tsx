@@ -16,9 +16,9 @@ import { deleteRecipe, listRecipes, newId, saveRecipe } from "../lib/db";
 import { feature } from "../lib/features";
 import { freezeHalfIfPlanned } from "../lib/leftovers";
 import { recipeLink } from "../lib/link";
-import { markMade, unmarkMadeToday } from "../lib/made";
-import { restore, useForRecipe, type PantryItem } from "../lib/pantry";
-import { recordUse, takeUse } from "../lib/pantryUse";
+import { madeToday, markMade, unmarkMadeToday } from "../lib/made";
+import { restore, useForRecipe, type PantryItem, type UsedAmounts } from "../lib/pantry";
+import { forgetUse, recordUse } from "../lib/pantryUse";
 import { dayKey } from "../lib/week";
 import { loadProgress, saveProgress } from "../lib/progress";
 import { href, navigate } from "../lib/route";
@@ -171,7 +171,7 @@ export default function CopyBackedRecipe(props: {
   // "I made this": subtracts it from the pantry, marks your copy made, and puts half in the freezer
   // if you doubled it to freeze half. The pantry snapshot is kept 12 h for Undo.
   const madeKey = (rid: string) => `recipe-builder.made.${rid}`;
-  const [made, setMade] = useState<{ at: number; undo: Record<string, PantryItem | null> } | null>(null);
+  const [made, setMade] = useState<{ at: number; undo: Record<string, PantryItem | null>; used?: UsedAmounts; rescuedAt?: number | null } | null>(null);
   useEffect(() => {
     if (!myCopy) return setMade(null);
     try {
@@ -199,9 +199,10 @@ export default function CopyBackedRecipe(props: {
   const madeIt = run(async () => {
     if (made) return;
     const copy = myCopy ?? (await saveCopy());
-    const { changes, undo, used } = useForRecipe(recipe, loadProgress(copy.id).scale);
-    rememberMade(copy.id, { at: Date.now(), undo });
-    recordUse(copy.id, dayKey(new Date()), used); // so "Undo made" later can put it back
+    const { changes, undo, used, rescuedAt } = useForRecipe(recipe, loadProgress(copy.id).scale);
+    rememberMade(copy.id, { at: Date.now(), undo, used, rescuedAt });
+    // So "Undo made" later can put it back. Not marked today yet: any old record is stale.
+    recordUse(copy.id, dayKey(new Date()), used, { fresh: !madeToday(copy), rescuedAt });
     const updated = markMade(copy);
     if (updated !== copy) await updateCopy(updated);
     const froze = freezeHalf(copy);
@@ -214,9 +215,10 @@ export default function CopyBackedRecipe(props: {
   const undoMade = run(async () => {
     if (!made || !myCopy) return;
     restore(made.undo);
-    takeUse(myCopy.id, dayKey(new Date(made.at))); // already put back
+    // Put back just now: off the record (an earlier marking's amounts stay).
+    if (made.used) forgetUse(myCopy.id, dayKey(new Date(made.at)), made.used, made.rescuedAt ?? null);
     rememberMade(myCopy.id, null);
-    await updateCopy(unmarkMadeToday(myCopy));
+    await updateCopy(unmarkMadeToday(myCopy, made.at)); // the day it was made, even after midnight
     showToast("Pantry change undone");
   });
   const makeMyVersion = run(async () => {

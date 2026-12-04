@@ -1,5 +1,5 @@
 import type { UsedAmounts } from "./pantry";
-import { add } from "./qty";
+import { add, isEmpty, subtract } from "./qty";
 
 /**
  * What Cardamix took out of the pantry for each meal it was told was made (recipe and day),
@@ -9,6 +9,8 @@ import { add } from "./qty";
 export interface UseRecord {
   at: number;
   used: UsedAmounts;
+  /** When its "food saved" credits were noted (rescued.ts), to take back just those. */
+  rescuedAt?: number[];
 }
 type Records = Record<string, UseRecord>;
 
@@ -37,15 +39,53 @@ function save(r: Records, now: number) {
   }
 }
 
-/** Remember what a made meal used (nothing to remember if it used nothing from the pantry). */
-export function recordUse(recipeId: string, day: string, used: UsedAmounts, now = Date.now()): void {
-  if (!Object.keys(used).length) return;
+/**
+ * Remember what a made meal used (nothing to remember if it used nothing from the pantry).
+ * `fresh`: the day wasn't marked made before, so any older record for it is stale (its mark was
+ * removed some other way) and is replaced, not added to.
+ */
+export function recordUse(
+  recipeId: string,
+  day: string,
+  used: UsedAmounts,
+  opts: { fresh: boolean; rescuedAt?: number | null },
+  now = Date.now(),
+): void {
   const all = load();
-  const prev = all[useKey(recipeId, day)];
-  // Marked twice for the same day (e.g. from the recipe and from the week): both amounts were taken.
+  const prev = opts.fresh ? undefined : all[useKey(recipeId, day)];
+  if (opts.fresh) delete all[useKey(recipeId, day)];
+  if (!Object.keys(used).length) return save(all, now);
+  // Marked twice for the same day (e.g. "Made it today", then "I made this — update my pantry"): both amounts were taken.
   const merged: UsedAmounts = { ...(prev?.used ?? {}) };
   for (const [k, v] of Object.entries(used)) merged[k] = prev?.used[k] ? sumOrKeep(prev.used[k], v) : v;
-  save({ ...all, [useKey(recipeId, day)]: { at: now, used: merged } }, now);
+  const rescuedAt = [...(prev?.rescuedAt ?? []), ...(opts.rescuedAt ? [opts.rescuedAt] : [])];
+  save({ ...all, [useKey(recipeId, day)]: { at: now, used: merged, ...(rescuedAt.length ? { rescuedAt } : {}) } }, now);
+}
+
+/** The quick undo right after "I made this" put its own amounts back: take just those off the record (keeping any earlier marking's). */
+export function forgetUse(recipeId: string, day: string, used: UsedAmounts, rescuedAt: number | null, now = Date.now()): void {
+  const all = load();
+  const rec = all[useKey(recipeId, day)];
+  if (!rec) return;
+  const left: UsedAmounts = {};
+  for (const [k, v] of Object.entries(rec.used)) {
+    const mine = used[k];
+    if (!mine) left[k] = v;
+    else {
+      const rest = subtract(v.qty, mine.qty, v.name);
+      if (rest && !isEmpty(rest)) left[k] = { ...v, qty: rest };
+    }
+  }
+  const credits = (rec.rescuedAt ?? []).filter((t) => t !== rescuedAt);
+  if (Object.keys(left).length) all[useKey(recipeId, day)] = { ...rec, used: left, ...(credits.length ? { rescuedAt: credits } : { rescuedAt: undefined }) };
+  else delete all[useKey(recipeId, day)];
+  save(all, now);
+}
+
+/** The recipe's whole made history was cleared: nothing left to undo, so forget what its meals used. */
+export function forgetUsesFor(recipeId: string, now = Date.now()): void {
+  const all = load();
+  save(Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith(`${recipeId}|`))), now);
 }
 
 /** Two records of the same item for one meal: keep both amounts when they add up, else the newer one. */

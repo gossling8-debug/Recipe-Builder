@@ -46,12 +46,14 @@ export default function PastMeals({
   const unmarked = meals.filter((x) => x.recipe && !x.meal.leftover && !madeThatDay(x.recipe, noonOf(x.day))).length;
   if (!meals.length) return null;
 
-  async function save(r: SavedRecipe, message: string) {
+  async function save(r: SavedRecipe) {
     await saveRecipe(r);
     onRecipeSaved(r);
+  }
+  const done = (message: string) => {
     setOpen(null);
     onMessage(message);
-  }
+  };
 
   return (
     <Fold title="Earlier this week" summary={unmarked ? `${unmarked} not marked as made` : "All marked"} className="fold-single past-meals">
@@ -76,8 +78,12 @@ export default function PastMeals({
                         <button
                           className="link-btn small"
                           onClick={async () => {
-                            const { recipe, putBack } = undoMadeOnDay(r, noonOf(d.key));
-                            await save(recipe, `No longer marked as made${putBack.length ? ` · Put back in the pantry: ${putBack.join(", ")}` : ""}`);
+                            try {
+                              const { putBack } = await undoMadeOnDay(r, noonOf(d.key), save);
+                              done(`No longer marked as made${putBack.length ? ` · Put back in the pantry: ${putBack.join(", ")}` : ""}`);
+                            } catch (e) {
+                              onMessage(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
+                            }
                           }}
                         >
                           Undo “made”
@@ -95,7 +101,7 @@ export default function PastMeals({
                     </div>
                   )}
                   {r && here && open.mode === "made" && (
-                    <MarkMadePanel recipe={r} at={noonOf(d.key)} scale={m.scale} onSaved={save} onCancel={() => setOpen(null)} />
+                    <MarkMadePanel recipe={r} at={noonOf(d.key)} scale={m.scale} save={save} onDone={done} onCancel={() => setOpen(null)} />
                   )}
                   {here && open.mode === "move" && (
                     <div className="plan-card">

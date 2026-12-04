@@ -32,6 +32,12 @@ function saveRescued(list: Rescued[]) {
 export function noteRescued(items: Omit<Rescued, "at">[], now = Date.now()): void {
   if (items.length) saveRescued([...loadRescued(), ...items.map((i) => ({ ...i, at: now }))]);
 }
+/** A meal's "made" was undone days later: take back exactly what that meal noted (its `at`). */
+export function forgetRescuedAt(at: number[]): void {
+  if (!at.length) return;
+  const k = new Set(at);
+  saveRescued(loadRescued().filter((r) => !k.has(r.at)));
+}
 /** "Made it" was undone: take back what it noted today for these items. */
 export function forgetRescued(keys: string[], now = Date.now()): void {
   const k = new Set(keys);

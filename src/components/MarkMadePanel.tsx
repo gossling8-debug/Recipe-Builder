@@ -12,14 +12,18 @@ export default function MarkMadePanel({
   recipe,
   at,
   scale,
-  onSaved,
+  save,
+  onDone,
   onCancel,
 }: {
   recipe: SavedRecipe;
   /** A time on the day it was made. */
   at: number;
   scale: number;
-  onSaved: (r: SavedRecipe, message: string) => Promise<void>;
+  /** Saves the recipe (throws if it can't). The pantry is changed only after it worked. */
+  save: (r: SavedRecipe) => Promise<void>;
+  /** Saved: what to tell the cook. */
+  onDone: (message: string) => void;
   onCancel: () => void;
 }) {
   const [preview] = useState(() => (feature("pantry") ? pantryPreview(recipe, scale) : []));
@@ -28,12 +32,12 @@ export default function MarkMadePanel({
   const [error, setError] = useState("");
   const day = new Date(at).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 
-  async function save() {
+  async function markIt() {
     setBusy(true);
     setError("");
     try {
-      const { recipe: updated, changes } = markMadeOnDay(recipe, at, { takeFromPantry: take && preview.length > 0, scale });
-      await onSaved(updated, `Marked as made on ${day}${changes.length ? ` · Pantry: ${changes.map((c) => `${c.name} ${c.left}`).join("; ")}` : ""}`);
+      const { changes } = await markMadeOnDay(recipe, at, { takeFromPantry: take && preview.length > 0, scale }, save);
+      onDone(`Marked as made on ${day}${changes.length ? ` · Pantry: ${changes.map((c) => `${c.name} ${c.left}`).join("; ")}` : ""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -82,7 +86,7 @@ export default function MarkMadePanel({
       )}
       {error && <div className="callout error small">{error}</div>}
       <div className="button-row">
-        <button className="btn primary" onClick={save} disabled={busy}>
+        <button className="btn primary" onClick={markIt} disabled={busy}>
           Mark as made
         </button>
         <button className="btn" onClick={onCancel} disabled={busy}>

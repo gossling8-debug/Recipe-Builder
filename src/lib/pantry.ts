@@ -3,7 +3,7 @@ import { scaleAmount } from "./quantity";
 import { ingredientName, isTapWater, nameKey } from "./shopping";
 import { estimateUseBy, freshness, useByFor, type StorageKind } from "./shelfLife";
 import type { ScannedRecipe } from "./schema";
-import { forgetRescued, noteRescued, type Rescued } from "./rescued";
+import { forgetRescued, forgetRescuedAt, noteRescued, type Rescued } from "./rescued";
 
 /**
  * The pantry: roughly how much of each ingredient should be on hand.
@@ -157,8 +157,11 @@ export interface UseResult {
   left: string; // "≈ 3 lb left" or "used up"
 }
 
-/** How much of each pantry item a recipe used (pantry key → name and amount), so it can be put back later. */
-export type UsedAmounts = Record<string, { name: string; qty: Qty }>;
+/**
+ * How much of each pantry item a recipe used (pantry key → name and amount), so it can be put back
+ * later. `item`: the whole item as it was, when the meal used it up (so it comes back with its dates).
+ */
+export type UsedAmounts = Record<string, { name: string; qty: Qty; item?: PantryItem }>;
 
 /**
  * Subtracts a recipe's ingredients (at the size made) from the pantry.
@@ -168,8 +171,8 @@ export type UsedAmounts = Record<string, { name: string; qty: Qty }>;
 export function useForRecipe(
   recipe: ScannedRecipe,
   scale: number,
-  opts: { preview?: boolean } = {},
-): { changes: UseResult[]; undo: Record<string, PantryItem | null>; used: UsedAmounts } {
+  opts: { preview?: boolean; rescue?: boolean } = {},
+): { changes: UseResult[]; undo: Record<string, PantryItem | null>; used: UsedAmounts; rescuedAt: number | null } {
   const pantry = { ...loadPantry() };
   const changes: UseResult[] = [];
   const undo: Record<string, PantryItem | null> = {};
@@ -190,9 +193,11 @@ export function useForRecipe(
     if ((fresh === "today" || fresh === "soon") && usedHere && !isEmpty(usedHere)) rescued.push({ key, name: item.name, qty: usedHere });
     if (usedHere && !isEmpty(usedHere)) {
       const before = taken[key];
-      taken[key] = { name: item.name, qty: before ? (add(before.qty, usedHere, ing.name) ?? before.qty) : usedHere };
+      // Both amounts are in the pantry item's own units, so they add up.
+      taken[key] = { name: item.name, qty: before ? (add(before.qty, usedHere, item.name) ?? before.qty) : usedHere };
     }
     if (isEmpty(left)) {
+      if (taken[key]) taken[key].item = undo[key] ?? item;
       delete pantry[key];
       changes.push({ name: item.name, left: "used up" });
     } else {
@@ -200,10 +205,13 @@ export function useForRecipe(
       changes.push({ name: item.name, left: `≈ ${formatQty(left)} left` });
     }
   }
-  if (opts.preview) return { changes, undo, used: taken };
+  if (opts.preview) return { changes, undo, used: taken, rescuedAt: null };
   savePantry(pantry);
-  noteRescued(rescued);
-  return { changes, undo, used: taken };
+  // A meal marked days later: whether food was about to go bad then isn't known, so no credit.
+  const stamp = Date.now();
+  const credited = opts.rescue !== false && rescued.length > 0;
+  if (credited) noteRescued(rescued, stamp);
+  return { changes, undo, used: taken, rescuedAt: credited ? stamp : null };
 }
 
 /**
@@ -211,13 +219,13 @@ export function useForRecipe(
  * anything bought since stays; an item that was used up comes back. Items whose amount
  * is now unknown, or in units that can't be added, are left as they are.
  */
-export function putBack(used: UsedAmounts): string[] {
+export function putBack(used: UsedAmounts, rescuedAt: number[] = []): string[] {
   const p = { ...loadPantry() };
   const back: string[] = [];
-  forgetRescued(Object.keys(used));
-  for (const [key, { name, qty }] of Object.entries(used)) {
+  forgetRescuedAt(rescuedAt); // only this meal's "food saved", not another meal's
+  for (const [key, { name, qty, item }] of Object.entries(used)) {
     const now = p[key];
-    if (!now) p[key] = { key, name, qty, updatedAt: Date.now() };
+    if (!now) p[key] = item ? { ...item, qty, updatedAt: Date.now() } : { key, name, qty, updatedAt: Date.now() };
     else if (now.qty) {
       const sum = add(now.qty, qty, name);
       if (!sum) continue;
