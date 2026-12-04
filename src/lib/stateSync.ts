@@ -11,7 +11,7 @@
 const PREFIX = "recipe-builder.";
 const SYNCED = new Set([
   "week", "plans", "units", "textSize", "theme", "staples", "shopping", "receipts", "prices", "spendingFrom", "budget",
-  "pantry", "leftovers", "people", "avoid", "kitchen", "palate", "featuresOff", "model", "usage", "waitForTap",
+  "pantry", "pantryUse", "leftovers", "people", "avoid", "kitchen", "palate", "featuresOff", "model", "usage", "waitForTap",
   "thaw.notFrozen", "thaw.done", "welcomeDone", "notDuplicates", "store", "storeFavorites", "tourDone", "fastFood", "leftoverDays", "sharedShopping", "rescued", "eaters",
 ]);
 const SYNCED_PREFIXES = ["progress."];

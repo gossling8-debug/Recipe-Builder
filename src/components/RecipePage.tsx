@@ -15,12 +15,14 @@ import TriesSection from "./TriesSection";
 import { allTries, recordTry } from "../lib/tries";
 import { ShareToFamily } from "./Family";
 import { PublishToMix } from "./Mix";
-import { markMade, unmarkMadeToday } from "../lib/made";
+import { madeToday, markMade, unmarkMadeToday } from "../lib/made";
 import { freezeHalfIfPlanned } from "../lib/leftovers";
 import FreezeHalf from "./FreezeHalf";
 import ThawNote from "./ThawNote";
 import { clearPlan, getPlan } from "../lib/plan";
-import { restore, useForRecipe, type PantryItem } from "../lib/pantry";
+import { restore, useForRecipe, type PantryItem, type UsedAmounts } from "../lib/pantry";
+import { forgetUse, recordUse } from "../lib/pantryUse";
+import { dayKey } from "../lib/week";
 import { TimerBar, useTimers } from "./Timers";
 import { activeSwaps, applySwaps } from "../lib/swaps";
 import { loadProgress, saveProgress } from "../lib/progress";
@@ -98,9 +100,9 @@ export default function RecipePage({ id }: { id: string }) {
   }, []);
   // "I made this": the pantry snapshot before subtracting, kept 12 h so it can be undone.
   const madeKey = `recipe-builder.made.${id}`;
-  const [made, setMade] = useState<{ at: number; undo: Record<string, PantryItem | null> } | null>(() => {
+  const [made, setMade] = useState<{ at: number; undo: Record<string, PantryItem | null>; used?: UsedAmounts; rescuedAt?: number | null } | null>(() => {
     try {
-      const m = JSON.parse(localStorage.getItem(madeKey) ?? "null") as { at: number; undo: Record<string, PantryItem | null> } | null;
+      const m = JSON.parse(localStorage.getItem(madeKey) ?? "null") as { at: number; undo: Record<string, PantryItem | null>; used?: UsedAmounts; rescuedAt?: number | null } | null;
       return m && Date.now() - m.at < 12 * 3600_000 ? m : null;
     } catch {
       return null;
@@ -117,8 +119,10 @@ export default function RecipePage({ id }: { id: string }) {
   };
   function madeIt() {
     if (!recipe || made) return;
-    const { changes, undo } = useForRecipe(applySwaps(recipe), loadProgress(recipe.id).scale);
-    rememberMade({ at: Date.now(), undo });
+    const { changes, undo, used, rescuedAt } = useForRecipe(applySwaps(recipe), loadProgress(recipe.id).scale);
+    rememberMade({ at: Date.now(), undo, used, rescuedAt });
+    // So "Undo made" later (Week or History) can put exactly this back. Not marked today yet: any old record is stale.
+    recordUse(recipe.id, dayKey(new Date()), used, { fresh: !madeToday(recipe), rescuedAt });
     const updated = markMade(recipe);
     if (updated !== recipe) {
       setRecipe(updated);
@@ -355,8 +359,10 @@ export default function RecipePage({ id }: { id: string }) {
               onMade={feature("pantry") ? madeIt : undefined}
               made={made && { at: made.at, onUndo: () => {
                   restore(made.undo);
+                  // Put back just now: off the record (an earlier marking's amounts stay).
+                  if (made.used) forgetUse(recipe.id, dayKey(new Date(made.at)), made.used, made.rescuedAt ?? null);
                   rememberMade(null);
-                  const updated = unmarkMadeToday(recipe);
+                  const updated = unmarkMadeToday(recipe, made.at); // the day it was made, even after midnight
                   setRecipe(updated);
                   void saveRecipe(updated);
                   showToast("Pantry change undone");

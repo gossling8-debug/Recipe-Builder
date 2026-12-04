@@ -8,7 +8,11 @@ import { href } from "../lib/route";
 import Icon from "./Icon";
 import TastesRow from "./TastesRow";
 import DishPhotoButtons, { photoAskSkipped, skipPhotoAsk } from "./DishPhotoButtons";
-import { agoText, clearMade, lastMade, madeDays, madeToday, markMade, removeMadeDay } from "../lib/made";
+import { agoText, clearMade, lastMade, madeDays, madeToday, markMade } from "../lib/made";
+import { undoMadeOnDay } from "../lib/madeOn";
+import { forgetUsesFor } from "../lib/pantryUse";
+import { dayKey, noonOf } from "../lib/week";
+import MarkMadePanel from "./MarkMadePanel";
 import type { SavedRecipe } from "../lib/schema";
 
 /** "Last made 2 weeks ago · 4 times", "Made it today", and the cook's own notes. */
@@ -32,6 +36,9 @@ export default function MyNotes({
   const [text, setText] = useState(recipe.myNotes ?? "");
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  // "Made it on another day…": the day picked (a day key), then what changed.
+  const [otherDay, setOtherDay] = useState<string | null>(null);
+  const [madeNote, setMadeNote] = useState("");
   const [askServings, setAskServings] = useState(true); // "Skip" hides it until next time
   const [otherServings, setOtherServings] = useState("");
   const [changingServings, setChangingServings] = useState(false);
@@ -87,12 +94,51 @@ export default function MyNotes({
             <Icon name="check" size={16} /> Made it today
           </button>
         )}
+        {otherDay === null && (
+          <button className="link-btn small" onClick={() => (setOtherDay(""), setMadeNote(""))}>
+            Made it on another day…
+          </button>
+        )}
         {last !== undefined && (
           <button className="link-btn small" onClick={() => setShowHistory((v) => !v)}>
             {showHistory ? "Done" : "History"}
           </button>
         )}
       </p>
+      {otherDay !== null && (
+        <div className="made-other-day">
+          <label className="field small">
+            <span>Which day did you make it?</span>
+            <input
+              type="date"
+              className="text-input"
+              max={dayKey(new Date())}
+              min={dayKey(new Date(Date.now() - 60 * 86_400_000))}
+              value={otherDay}
+              onChange={(e) => setOtherDay(e.target.value)}
+            />
+          </label>
+          {otherDay ? (
+            <MarkMadePanel
+              key={otherDay}
+              recipe={recipe}
+              at={noonOf(otherDay)}
+              scale={loadProgress(recipe.id).scale}
+              save={onSaved}
+              onDone={(message) => {
+                setOtherDay(null);
+                setMadeNote(message);
+              }}
+              onCancel={() => setOtherDay(null)}
+            />
+          ) : (
+            <button className="link-btn small" onClick={() => setOtherDay(null)}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
+      {madeNote && <p className="small muted made-note" role="status">{madeNote}</p>}
       {(changingServings || (today && askServings && recipe.myServings === undefined)) && (() => {
         // Ask once it's been made, even when the card lists servings — cards are often
         // generous, and leftovers, cost and nutrition should follow what you really eat.
@@ -197,7 +243,18 @@ export default function MyNotes({
             {[...days].reverse().map((d) => (
               <li key={d}>
                 <span>{new Date(d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
-                <button className="link-btn small" onClick={() => onSaved(removeMadeDay(recipe, d))}>
+                <button
+                  className="link-btn small"
+                  onClick={async () => {
+                    // Anything Cardamix took from the pantry for that day goes back (once it's saved).
+                    try {
+                      const { putBack } = await undoMadeOnDay(recipe, d, onSaved);
+                      setMadeNote(putBack.length ? `Put back in the pantry: ${putBack.join(", ")}` : "");
+                    } catch (e) {
+                      setMadeNote(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
+                    }
+                  }}
+                >
                   Remove
                 </button>
               </li>
@@ -208,7 +265,8 @@ export default function MyNotes({
             onClick={() => {
               if (!confirm("Clear the whole history? This recipe will show as not made yet, and saved cooking times are forgotten.")) return;
               setShowHistory(false);
-              void onSaved(clearMade(recipe));
+              // Nothing left to undo, so forget what its meals took from the pantry.
+              void onSaved(clearMade(recipe)).then(() => forgetUsesFor(recipe.id));
             }}
           >
             <Icon name="reset" size={18} /> Clear all — mark as not made

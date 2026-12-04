@@ -1449,3 +1449,16 @@ main.page section > .h4 { margin: 14px 0 6px; font-size: 15px; font-weight: 600;
 .palate-list li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .palate-add { display: flex; gap: 8px; }
 .palate-add input { flex: 1; min-width: 0; }
+
+/* Earlier this week (PastMeals) and "Made it on another day…" (MarkMadePanel) */
+.past-meals .past-day .h4 { margin: 14px 0 4px; font-size: 15px; font-weight: 600; }
+.past-meals ul { list-style: none; margin: 0; padding: 0; }
+.past-meal { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.past-meal:last-child { border-bottom: 0; }
+.past-meal .button-row { margin-top: 4px; }
+.past-status { font-size: 14px; }
+.past-status.made { color: var(--accent); }
+.mark-made .check-line { margin: 10px 0 6px; }
+.pantry-preview { margin: 0 0 6px; padding-left: 20px; overflow-wrap: anywhere; }
+.made-other-day { margin: 8px 0; }
+.made-note { margin: 6px 0; }

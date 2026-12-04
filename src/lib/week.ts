@@ -50,6 +50,55 @@ export function pastPlans(now = new Date()): WeekState["days"] {
   return Object.fromEntries(Object.entries(loadAll(now).days).filter(([k]) => k < today));
 }
 
+/** Noon on a day key ("2026-11-30"): a time on that day, for marking it made. */
+export function noonOf(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 12).getTime();
+}
+
+/** The meals planned on the `n` days before today, newest first (days with nothing planned are left out). */
+export function recentPast(n = 7, now = new Date()): { key: string; meals: PlannedMeal[] }[] {
+  const past = pastPlans(now);
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - 1 - i);
+    return { key: dayKey(d), meals: past[dayKey(d)] ?? [] };
+  }).filter((x) => x.meals.length);
+}
+
+/** Takes a meal off a past day (it wasn't made). */
+export function removePastMeal(day: string, index: number, now = new Date()): void {
+  if (day >= dayKey(now)) return;
+  const all = loadAll(now);
+  const left = (all.days[day] ?? []).filter((_, i) => i !== index);
+  const days = { ...all.days, [day]: left };
+  if (!left.length) delete days[day];
+  writeAll({ days });
+}
+
+/** A meal from a past day that wasn't made, moved to today or later (added to that day's meals). */
+export function movePastMeal(day: string, index: number, to: string, now = new Date()): void {
+  const all = loadAll(now);
+  const meal = (all.days[day] ?? [])[index];
+  if (!meal || day >= dayKey(now) || to < dayKey(now)) return;
+  const { auto: _auto, ...own } = meal;
+  const left = (all.days[day] ?? []).filter((_, i) => i !== index);
+  const days = { ...all.days, [day]: left, [to]: [...(all.days[to] ?? []), own] };
+  if (!left.length) delete days[day];
+  writeAll({ days });
+}
+
+function writeAll(all: WeekState) {
+  memory = all;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    /* session only */
+  }
+  if (typeof window !== "undefined") queueMicrotask(() => window.dispatchEvent(new Event("week-changed")));
+}
+
 /** Saves the days from today onwards; the past days already saved are kept. */
 export function saveWeek(s: WeekState): void {
   const today = dayKey(new Date());
