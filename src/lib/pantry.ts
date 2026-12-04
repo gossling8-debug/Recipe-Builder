@@ -1,8 +1,9 @@
 import { add, compare, formatQty, isEmpty, parseQty, subtract, type Qty } from "./qty";
 import { scaleAmount } from "./quantity";
 import { ingredientName, isTapWater, nameKey } from "./shopping";
-import { estimateUseBy, freshness, useByFor, type StorageKind } from "./shelfLife";
+import { estimateUseBy, freshness, guessStorage, useByFor, type StorageKind } from "./shelfLife";
 import type { ScannedRecipe } from "./schema";
+import { canSizeIn, inCans } from "./cans";
 import { forgetRescued, forgetRescuedAt, noteRescued, type Rescued } from "./rescued";
 
 /**
@@ -25,6 +26,8 @@ export interface PantryItem {
   lastBought?: Qty;
   /** Fresh, frozen, canned or dry — sets how long it's estimated to last. */
   storage?: StorageKind;
+  /** The can size it was bought in (net oz), from "4 (15 oz) cans": to show the amount in cans. */
+  canOz?: number;
 }
 
 export type Pantry = Record<string, PantryItem>;
@@ -124,6 +127,17 @@ export function setItem(key: string, item: PantryItem | null): PantryItem | null
   return before;
 }
 
+/**
+ * The can size to remember after a purchase: this purchase's, unless what's already there came
+ * in another size (or by weight), when the count in cans would be wrong. Nothing bought by
+ * amount (a correction): unchanged.
+ */
+function canOzAfter(prev: PantryItem | undefined, bought: Qty | null, size: number | null): number | undefined {
+  if (!bought) return prev?.canOz;
+  if (size === null) return undefined;
+  return !prev?.qty || prev.canOz === size ? size : undefined;
+}
+
 /** Adds a purchase. Returns what the item was before, so unticking can undo it. */
 export function recordPurchase(name: string, amountText: string, storage?: StorageKind): PantryItem | null {
   const key = nameKey(name);
@@ -149,6 +163,7 @@ export function recordPurchase(name: string, amountText: string, storage?: Stora
     useByEstimated,
     lastBought: bought ?? prev?.lastBought,
     storage: storage ?? prev?.storage,
+    canOz: canOzAfter(prev, bought, canSizeIn(amountText)),
   });
 }
 
@@ -265,6 +280,15 @@ export function statusFor(key: string, name: string, need: Qty | null, pantry: P
   return c.status === "enough" ? { kind: "enough", item } : { kind: "some", item, short: c.short };
 }
 
+/** " · about 4 cans (15 oz)" for canned food kept by weight; "" otherwise. */
+export function canNote(item: PantryItem, qty: Qty | null = item.qty): string {
+  if (!qty) return "";
+  // Kept fresh, frozen or dry (set by the cook): not cans, whatever it was once bought in.
+  const canned = (item.storage ?? (item.canOz !== undefined ? "canned" : guessStorage(item.name))) === "canned";
+  const cans = canned ? inCans(item.name, qty, item.canOz) : null;
+  return cans ? ` · ${cans}` : "";
+}
+
 export const boughtWhen = (item: PantryItem) =>
   item.boughtAt ? new Date(item.boughtAt).toLocaleDateString([], { month: "short", day: "numeric" }) : null;
 
@@ -273,10 +297,38 @@ export interface UseSoon {
   recipes: { id: string; title: string }[];
 }
 
-/** Pantry items past their date or within 3 days, soonest first, with recipes that use them. */
+/** "Use soon" alerts the cook closed (✕): item key → the use-by date it was closed for. Synced. */
+const HIDDEN_KEY = "recipe-builder.useSoonHidden";
+function loadHidden(): Record<string, number> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Closes an item's "Use soon" alert. It stays closed for this use-by date only: buying more or
+ * changing the date brings it back. The item itself stays in the pantry.
+ */
+export function hideUseSoon(item: PantryItem): void {
+  if (item.useBy === undefined) return;
+  const pantry = loadPantry();
+  // Only items still in the pantry with that date are kept, so the list doesn't grow forever.
+  const kept = Object.fromEntries(Object.entries(loadHidden()).filter(([k, at]) => pantry[k]?.useBy === at));
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify({ ...kept, [item.key]: item.useBy }));
+  } catch {
+    /* it just shows again next time */
+  }
+}
+
+/** Pantry items past their date or within 3 days, soonest first, with recipes that use them (not ones the cook closed). */
 export function useSoon(recipes: { id: string; title: string; ingredients: { name: string }[] }[], now = Date.now()): UseSoon[] {
+  const hidden = loadHidden();
   const soon = Object.values(loadPantry())
-    .filter((it) => it.useBy !== undefined && freshness(it.useBy, now) !== "ok")
+    .filter((it) => it.useBy !== undefined && freshness(it.useBy, now) !== "ok" && hidden[it.key] !== it.useBy)
     .sort((a, b) => a.useBy! - b.useBy!);
   return soon.map((item) => ({
     item,

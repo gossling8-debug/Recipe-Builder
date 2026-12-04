@@ -10,6 +10,8 @@ export const lastAiMessage = async (): Promise<string> => (await fetch(`${AI}/te
 export const clearLastAiMessage = () => fetch(`${AI}/test/last?reset=1`);
 /** The test AI's next reading lists salt and olive oil with no amount; the steps give them. */
 export const nextReadingAmountsInSteps = () => fetch(`${AI}/test/stepamounts`);
+/** The test AI's next reading has a step that says "combine all ingredients" without naming them. */
+export const nextReadingCombineAll = () => fetch(`${AI}/test/combineall`);
 /** The test AI's next reading gets these labels (instead of "Dessert"). */
 export const nextReadingTags = (...tags: string[]) => fetch(`${AI}/test/tags?t=${encodeURIComponent(tags.join(","))}`);
 const OOB = "http://127.0.0.1:9099/emulator/v1/projects/demo-recipe-builder/oobCodes";

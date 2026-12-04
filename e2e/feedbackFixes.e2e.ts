@@ -1,0 +1,63 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { buyPlusMonthly, nextReadingCombineAll, pasteRecipe, signUp } from "./helpers";
+
+const axe = async (page: Page, selector: string) => {
+  const r = await new AxeBuilder({ page }).include(selector).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+};
+
+test("\"combine all ingredients\" lists which ones, on the recipe and in cooking mode", async ({ page }) => {
+  await signUp(page, "combineall");
+  await nextReadingCombineAll();
+  await pasteRecipe(page);
+
+  const steps = page.locator(".steps > li");
+  await expect(steps.nth(0).locator(".step-implied")).toHaveCount(0); // names its ingredient
+  const implied = steps.nth(1).locator(".step-implied");
+  await expect(implied).toContainText("That's: 1 cup salsa; 2 (15 oz) cans black beans, drained");
+  await expect(implied).not.toContainText("cheese"); // the step names it
+  await expect(implied).not.toContainText("ground beef"); // already in from step 1
+  await expect(page.getByText("Not mentioned in the steps")).toHaveCount(0); // the step covers them now
+  await axe(page, ".steps");
+
+  await page.getByRole("button", { name: /Start cooking/ }).click();
+  await page.getByRole("button", { name: "Next step" }).click();
+  const needs = page.locator(".cook-needs");
+  await expect(needs).toContainText("3 Tbsp cheese");
+  await expect(needs).toContainText("1 cup salsa");
+  await expect(needs).toContainText("2 (15 oz) cans black beans");
+});
+
+test("pantry: canned food shown in cans, and a Use soon alert can be closed", async ({ page }) => {
+  await signUp(page, "cansoon");
+  await buyPlusMonthly(page);
+  await page.evaluate(() => {
+    const day = 86_400_000;
+    localStorage.setItem(
+      "recipe-builder.pantry",
+      JSON.stringify({
+        "black bean": { key: "black bean", name: "black beans", qty: { kind: "weight", g: 60 * 28.3495 }, storage: "canned", updatedAt: Date.now() },
+        banana: { key: "banana", name: "bananas", qty: null, useBy: Date.now() - 13 * day, updatedAt: Date.now() },
+        "white bread": { key: "white bread", name: "white bread", qty: null, useBy: Date.now() - 12 * day, updatedAt: Date.now() },
+      }),
+    );
+  });
+  await page.goto("./#/pantry");
+  await page.reload();
+
+  // 60 oz of canned black beans: 3¾ lb, and about 4 cans (the usual 15 oz size).
+  await expect(page.locator(".pantry-amount").filter({ hasText: "3¾ lb" })).toContainText("about 4 cans (15 oz)");
+
+  const soon = page.locator(".use-soon");
+  await expect(soon.locator("li")).toHaveCount(2);
+  await axe(page, ".use-soon");
+  await soon.getByRole("button", { name: "Hide the alert for bananas" }).click();
+  await expect(soon.locator("li")).toHaveCount(1);
+  await expect(soon).not.toContainText("bananas");
+  // Still in the pantry; still hidden after a reload.
+  await expect(page.locator(".pantry-amount").filter({ hasText: "Some (amount unknown)" })).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator(".use-soon li")).toHaveCount(1);
+  await expect(page.locator(".use-soon")).toContainText("white bread");
+});

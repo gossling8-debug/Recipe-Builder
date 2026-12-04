@@ -4,6 +4,18 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### "Combine all ingredients" is worked out by the app, not the AI (Dec 2026)
+When a step says "all ingredients", "the remaining ingredients", "the rest of the ingredients"
+or "everything else" (`src/lib/stepIngredients.ts`), the app lists the ones it means: those no
+step names. Ones used earlier are already in; ones used later aren't part of "all" yet. Doing it in
+the app works on every recipe already saved, costs nothing, and can't be undone by an AI reading
+differently. Changing the reading instructions instead would only fix new readings. A wrong
+list is worse than none, so it stays quiet when unsure. It only lists for steps that put things
+together ("combine", "add", "stir in"…, not "Gather all ingredients"). It stays within the step's
+section, and shows nothing if the section can't be told. Garnishes and "for serving" lines are
+left out. Each ingredient is listed once, and the rest of a "divided" one shows as "remaining".
+"All the dry ingredients" is left alone, because which ones are "dry" isn't known.
+
 ### Fixing past meals and the pantry (Dec 2026)
 "Earlier this week" (Week page) and "Made it on another day…" (recipe page) mark a meal made
 after the fact. Taking what it used out of the pantry is a ticked choice, with the change shown

@@ -11,7 +11,7 @@ import { addToShopping, loadShopping } from "../lib/shopping";
 import Header from "./Header";
 import Icon from "./Icon";
 import { href } from "../lib/route";
-import { boughtWhen, loadPantry, setItem, useSoon, type PantryItem, type UseSoon } from "../lib/pantry";
+import { boughtWhen, canNote, hideUseSoon, loadPantry, setItem, useSoon, type PantryItem, type UseSoon } from "../lib/pantry";
 import { STORAGE_KINDS, freshness, fromDateInput, guessStorage, toDateInput, useByFor, useByLabel, type StorageKind } from "../lib/shelfLife";
 import { formatQty, parseQty } from "../lib/qty";
 import { nameKey } from "../lib/shopping";
@@ -127,6 +127,17 @@ export default function PantryPage() {
             <ul>
               {soon.map(({ item, recipes }) => (
                 <li key={item.key} className={`fresh-${freshness(item.useBy!)}`}>
+                  <button
+                    className="icon-btn use-soon-hide"
+                    aria-label={`Hide the alert for ${item.name}`}
+                    title="Hide (it stays in your pantry)"
+                    onClick={() => {
+                      hideUseSoon(item);
+                      setSoon((all) => all.filter((x) => x.item.key !== item.key));
+                    }}
+                  >
+                    ✕
+                  </button>
                   <div>
                     {freshness(item.useBy!) === "past" && <WarnIcon />}
                     <strong>{item.name}</strong>{" "}
@@ -148,7 +159,7 @@ export default function PantryPage() {
                 </li>
               ))}
             </ul>
-            <p className="muted small">Estimated dates are typical fridge life — trust your eyes and nose.</p>
+            <p className="muted small">Estimated dates are typical fridge life — trust your eyes and nose. ✕ hides an alert; the item stays in your pantry below (tap “Used up” if it's gone).</p>
           </section>
         )}
 
@@ -248,7 +259,7 @@ export default function PantryPage() {
                     </form>
                   ) : (
                     <button className="link-btn pantry-amount" onClick={() => setEditing({ key: it.key, text: it.qty ? formatQty(it.qty) : "" })}>
-                      {it.qty ? `≈ ${formatQty(it.qty)}` : "Some (amount unknown)"}
+                      {it.qty ? `≈ ${formatQty(it.qty)}${canNote(it)}` : "Some (amount unknown)"}
                     </button>
                   )}
                   {boughtWhen(it) && <div className="muted small">Bought {boughtWhen(it)}</div>}

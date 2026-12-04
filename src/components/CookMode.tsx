@@ -1,4 +1,5 @@
 import { feature } from "../lib/features";
+import { impliedIngredients } from "../lib/stepIngredients";
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import DishPhotoButtons from "./DishPhotoButtons";
@@ -55,6 +56,7 @@ export default function CookMode({
   const text = step.segments.map((s) => s.text).join("");
   const found = findTimers(text);
   const needs = step.segments.filter((s) => s.ingredient_index !== null);
+  const implied = impliedIngredients(recipe, at, scale); // "combine all ingredients": which ones
   const last = at === total - 1;
 
   // Keep the page behind from scrolling while cooking mode is open.
@@ -271,7 +273,7 @@ export default function CookMode({
           </div>
         )}
 
-        {needs.length > 0 && (
+        {needs.length + implied.length > 0 && (
           <section className="cook-needs">
             <h3>In this step</h3>
             <ul>
@@ -284,6 +286,12 @@ export default function CookMode({
                   </li>
                 );
               })}
+              {implied.map((x) => (
+                <li key={`all-${x.index}`}>
+                  <strong>{x.amount}</strong> {x.name}
+                  {x.note ? <span className="muted">, {scaleNote(x.note, scale)}</span> : null}
+                </li>
+              ))}
             </ul>
           </section>
         )}

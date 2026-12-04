@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { impliedIngredients, impliedText } from "../lib/stepIngredients";
 import Header from "./Header";
 import Icon from "./Icon";
 import { getRecipe } from "../lib/db";
@@ -200,6 +201,7 @@ export default function PrintPage({ id }: { id: string }) {
                     <span key={k}>{sg.text}</span>
                   ),
                 )}
+                {on("amounts") && impliedIngredients(r, i, scale).length > 0 && <> <em>(That's: {impliedText(impliedIngredients(r, i, scale))})</em></>}
               </li>
             ))}
           </ol>
@@ -288,7 +290,7 @@ function pdfBlocks(saved: SavedRecipe, parts: Set<Part>): PdfBlock[] {
               ? `${sg.text} (${stepAmount(sg.amount, r.ingredients[sg.ingredient_index], scale)})`
               : sg.text,
           )
-          .join(""),
+          .join("") + (on("amounts") && impliedIngredients(r, i, scale).length ? ` (That's: ${impliedText(impliedIngredients(r, i, scale))})` : ""),
       }),
     );
   }
