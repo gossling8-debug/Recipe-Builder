@@ -56,3 +56,20 @@ describe("existing items get dates automatically", () => {
     expect(p.sugar.useBy).toBeUndefined();
   });
 });
+
+describe("estimated dates that no longer apply", () => {
+  it("are removed (salt and pepper was once taken for a fresh pepper); dates the cook set stay", () => {
+    const past = Date.now() - 86_400_000;
+    savePantry({
+      "salt and pepper": { key: "salt and pepper", name: "Salt and pepper", qty: null, updatedAt: past, useBy: past, useByEstimated: true, storage: "fresh" },
+      paprika: { key: "paprika", name: "paprika", qty: null, updatedAt: past, useBy: past, useByEstimated: false },
+      milk: { key: "milk", name: "milk", qty: null, updatedAt: past, useBy: past, useByEstimated: true },
+    });
+    const p = Object.values(loadPantry());
+    const byName = (n: string) => p.find((x) => x.name === n)!;
+    expect(byName("Salt and pepper").useBy).toBeUndefined();
+    expect(byName("Salt and pepper").storage).toBe("dry");
+    expect(byName("paprika").useBy).toBe(past); // the cook's own date
+    expect(byName("milk").useBy).toBe(past); // still perishable
+  });
+});
