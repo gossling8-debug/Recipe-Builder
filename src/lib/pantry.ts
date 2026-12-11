@@ -57,11 +57,19 @@ export function loadPantry(): Pantry {
  * Perishables saved without a date (e.g. bought before use-by dates existed)
  * get an estimate from when they were bought — the cook never has to say what's
  * perishable. Items the cook set to "No date" are left alone.
+ * An estimated date that no longer applies (salt and pepper once taken for a fresh
+ * pepper) is removed. A date the cook set is never touched.
  */
 function fillDates(p: Pantry): Pantry {
   let changed = false;
   const out: Pantry = {};
   for (const [k, it] of Object.entries(p)) {
+    if (it.useBy !== undefined && it.useByEstimated && it.storage !== "frozen" && estimateUseBy(it.name) === null) {
+      // Estimated as "Fresh" too, then: it's dry.
+      out[k] = { ...it, useBy: undefined, useByEstimated: false, storage: it.storage === "fresh" ? "dry" : it.storage };
+      changed = true;
+      continue;
+    }
     if (it.useBy === undefined && !it.noUseBy) {
       const est = it.storage ? useByFor(it.name, it.storage, it.boughtAt ?? it.updatedAt) : estimateUseBy(it.name, it.boughtAt ?? it.updatedAt);
       if (est !== null) {

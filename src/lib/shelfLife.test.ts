@@ -24,7 +24,36 @@ describe("estimateUseBy", () => {
     ["bell pepper", 9],
     ["lemons", 14],
     ["yellow onion", 30],
+    // Fresh peppers and herbs still go bad.
+    ["jalapeno pepper", 9],
+    ["red bell pepper", 9],
+    ["fresh cilantro", 6],
+    ["pepper jack cheese", 21],
+    ["salted butter", 30],
   ])("%s ≈ %s days", (name, d) => expect(days(name)).toBe(d));
+
+  // Seasonings and spices keep: "pepper" in them isn't a fresh pepper, "lemon" isn't a lemon.
+  it.each([
+    "Salt and pepper",
+    "salt & pepper",
+    "pepper",
+    "freshly ground pepper",
+    "black pepper",
+    "kosher salt",
+    "celery salt",
+    "onion salt",
+    "lemon pepper",
+    "cayenne pepper",
+    "taco seasoning",
+    "Italian seasoning",
+    "pumpkin pie spice",
+    "allspice",
+    "whole peppercorns",
+    "celery seed",
+    "dill seed",
+    "bay leaves",
+    "vanilla extract",
+  ])("%s has no use-by date", (name) => expect(days(name)).toBeNull());
 
   it.each(["sugar", "all-purpose flour", "garlic powder", "chicken broth", "dried dill", "onion powder", "crushed red pepper flakes", "canned tomatoes", "bread crumbs", "salt", "cream of tartar", "evaporated milk", "ground cinnamon", "ground ginger"])(
     "%s has no use-by date",
