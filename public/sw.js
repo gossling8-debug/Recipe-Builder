@@ -19,12 +19,15 @@ self.addEventListener("fetch", (event) => {
   // Network first so updates show up right away; fall back to the cache offline.
   event.respondWith(
     fetch(req)
-      .then((res) => {
+      .then(async (res) => {
         if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
+          return res;
         }
-        return res;
+        // After an update, a page that's still open asks for the old version's files,
+        // which are gone from the server. The copy saved here keeps that page working.
+        return (await caches.match(req)) || res;
       })
       .catch(async () => {
         const hit = (await caches.match(req)) || (req.mode === "navigate" ? await caches.match("./") : undefined);
