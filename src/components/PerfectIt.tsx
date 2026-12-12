@@ -11,6 +11,9 @@ import { applySwaps } from "../lib/swaps";
 import { recordTry, triesForAi } from "../lib/tries";
 import LogoLoader from "./LogoLoader";
 import TryChanges from "./TryChanges";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadPerfect = lazyPart(() => import("../lib/perfect"));
 
 const avoidLabels = () => {
   const avoid = loadAvoid();
@@ -42,7 +45,7 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
     try {
       const all = await listRecipes().catch(() => [] as SavedRecipe[]);
       const others = all.filter((r) => r.id !== recipe.id);
-      const { suggestImprovements } = await import("../lib/perfect");
+      const { suggestImprovements } = await loadPerfect();
       const s = await suggestImprovements(getApiKey(), {
         request: wish,
         recipe: asCooked,
@@ -69,7 +72,7 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
     setBusy("apply");
     setError("");
     try {
-      const { applyImprovements } = await import("../lib/perfect");
+      const { applyImprovements } = await loadPerfect();
       setDraft(await applyImprovements(getApiKey(), asCooked, result.request, picked(), avoidLabels()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

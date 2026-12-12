@@ -33,6 +33,10 @@ import {
   ANONYMOUS_NAME,
   type MixRecipe,
 } from "../lib/mix";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadMix = lazyPart(() => import("../lib/mix"));
+const loadRewrite = lazyPart(() => import("../lib/rewrite"));
 
 function useCloud(): CloudState {
   const [s, setS] = useState(cloudState());
@@ -216,7 +220,7 @@ export function MixRecipePage({ id }: { id: string }) {
     if (!m) return;
     const note = prompt(`Take down “${m.recipe.title}” after a copyright notice? It counts a strike against whoever published it (3 and they can't publish any more). Note (who complained):`);
     if (note === null) return;
-    const { copyrightTakedown } = await import("../lib/mix");
+    const { copyrightTakedown } = await loadMix();
     const r = await copyrightTakedown(m.id, note);
     alert(r.blocked ? `Taken down. That's strike ${r.strikes}: they can no longer publish to The Mix.` : `Taken down. Strike ${r.strikes} of 3 for whoever published it.`);
     navigate({ name: "mix" }, true);
@@ -490,7 +494,7 @@ export function PublishToMix({ recipe }: { recipe: SavedRecipe }) {
                     setBusy(true);
                     setError("");
                     try {
-                      const { rewriteForMix } = await import("../lib/rewrite");
+                      const { rewriteForMix } = await loadRewrite();
                       const r = await rewriteForMix(getApiKey(), applySwaps(recipe), recipe.origin);
                       setRewritten(r);
                       setTitle(r.title);

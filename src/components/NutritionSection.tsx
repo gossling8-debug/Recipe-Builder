@@ -10,6 +10,9 @@ import { formatNumber } from "../lib/quantity";
 import { realServings } from "../lib/autoPlan";
 import { convertText, useUnits } from "../lib/units";
 import LogoLoader from "./LogoLoader";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadNutrition = lazyPart(() => import("../lib/nutrition"));
 
 type Healthier = Nutrition["healthier"][number];
 
@@ -44,7 +47,7 @@ export default function NutritionSection({ recipe, onSaved }: { recipe: SavedRec
     setBusy(true);
     setError("");
     try {
-      const { estimateNutrition } = await import("../lib/nutrition");
+      const { estimateNutrition } = await loadNutrition();
       const avoid = loadAvoid();
       const labels = isActive(avoid) ? [...avoid.groups.map((g) => ALLERGEN_GROUPS[g]?.label ?? g), ...avoid.custom] : [];
       const result = await estimateNutrition(getApiKey(), recipe, labels, recipe.photos.slice(0, 4));

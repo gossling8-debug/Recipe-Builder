@@ -7,6 +7,9 @@ import { href } from "../lib/route";
 import { aiReady, getApiKey } from "../lib/settings";
 import Icon from "./Icon";
 import LogoLoader from "./LogoLoader";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadTranscribe = lazyPart(() => import("../lib/transcribe"));
 
 /** Keeps a photo small enough to share in a cookbook (Firestore documents are capped at 1 MB). */
 async function fitForBook(url: string): Promise<string> {
@@ -399,7 +402,7 @@ export function CookbookMemories({
     setReading(true);
     setError("");
     try {
-      const { transcribePage } = await import("../lib/transcribe");
+      const { transcribePage } = await loadTranscribe();
       // Page by page, in order.
       const pages: string[] = [];
       for (const p of photos) {

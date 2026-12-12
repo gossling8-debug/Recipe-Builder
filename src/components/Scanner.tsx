@@ -51,6 +51,10 @@ import {
   type DuplicateMatch,
 } from "./AfterAdd";
 import LogoLoader from "./LogoLoader";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadClaude = lazyPart(() => import("../lib/claude"));
+const loadCreateRecipe = lazyPart(() => import("../lib/createRecipe"));
 
 const MAX_PHOTOS = 4;
 type Mode = "photo" | "url" | "text" | "create";
@@ -304,7 +308,7 @@ export default function Scanner({ book: bookId, retake: retakeId }: { book?: str
             ? { kind: "url", url: cleanUrl }
             : { kind: "text", text: text.trim() };
       // The Claude SDK is loaded only when needed, so the library opens fast.
-      const { importRecipe } = await import("../lib/claude");
+      const { importRecipe } = await loadClaude();
       const { recipe, usage } = await importRecipe(apiKey, source);
       if (recipe.steps.length === 0 && recipe.ingredients.length === 0) {
         throw new Error(recipe.warnings[0] ?? "No recipe was found there.");
@@ -371,7 +375,7 @@ export default function Scanner({ book: bookId, retake: retakeId }: { book?: str
         ]
       : [];
     const existing = await listRecipes().catch(() => [] as SavedRecipe[]);
-    const { createRecipe, createdNotes } = await import("../lib/createRecipe");
+    const { createRecipe, createdNotes } = await loadCreateRecipe();
     const r = await createRecipe(apiKey, {
       request: wish,
       people: getPeople(),
