@@ -44,12 +44,22 @@ const SHELF_LIFE: [RegExp, number][] = [
 const SHELF_STABLE =
   /\b(powder|dried|flakes|canned|can of|jarred|frozen|bouillon|evaporated|condensed|powdered|jerky|chips|crumbs|mix|ground (cinnamon|ginger|nutmeg|cumin|cloves?|black pepper|pepper|mustard|coriander|allspice|cardamom|turmeric|paprika|cayenne))\b/;
 
+/**
+ * Salt, pepper, spices, seasonings, seeds and extracts: dry, they keep (at worst they lose
+ * flavour). Checked first, so "salt and pepper", "lemon pepper" or "celery salt" isn't taken
+ * for a fresh pepper, lemon or celery.
+ */
+const SEASONING =
+  /\b(salt|seasoning|spices?|allspice|peppercorns?|black pepper|white pepper|cayenne|lemon pepper|crushed red pepper|red pepper flakes|bay leaf|bay leaves|extract|(mustard|fennel|celery|cumin|caraway|coriander|sesame|poppy|chia|flax|nigella|dill) seeds?)\b/;
+/** Just "pepper" (or "ground pepper"): in a recipe that's black pepper, not a bell pepper. */
+const JUST_PEPPER = /^(?:(?:freshly |fresh )?(?:ground|cracked) )?pepper$/;
+
 const DAY = 86_400_000;
 
 /** Estimated use-by time (ms) for something bought `from`, or null for pantry staples. */
 export function estimateUseBy(name: string, from = Date.now()): number | null {
   const raw = name.toLowerCase();
-  if (SHELF_STABLE.test(raw)) return null;
+  if (SHELF_STABLE.test(raw) || SEASONING.test(raw) || JUST_PEPPER.test(raw.replace(/,.*$/, "").trim())) return null;
   const key = nameKey(name);
   for (const [re, days] of SHELF_LIFE) if (re.test(key) || re.test(raw)) return endOfDay(from + days * DAY);
   return null;
