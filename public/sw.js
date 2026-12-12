@@ -9,25 +9,35 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Clear out update checks saved by earlier versions of this file.
+      .then(() => caches.open(CACHE))
+      .then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => new URL(r.url).search).map((r) => c.delete(r)))))
+      .catch(() => {})
       .then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
   // Network first so updates show up right away; fall back to the cache offline.
   event.respondWith(
     fetch(req)
       .then(async (res) => {
         if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          // Requests with a query (e.g. the update check, version.json?t=…) are never the same twice.
+          if (!url.search) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         }
         // After an update, a page that's still open asks for the old version's files,
         // which are gone from the server. The copy saved here keeps that page working.
-        return (await caches.match(req)) || res;
+        // Only for a missing file: pages and redirects go to the browser as they are.
+        if (res.status === 404 && req.mode !== "navigate") return (await caches.match(req)) || res;
+        return res;
       })
       .catch(async () => {
         const hit = (await caches.match(req)) || (req.mode === "navigate" ? await caches.match("./") : undefined);

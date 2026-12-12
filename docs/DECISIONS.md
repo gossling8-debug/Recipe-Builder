@@ -4,6 +4,17 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Perfect it: replying sends the conversation in one message (Dec 2026)
+When none of the suggestions is right, the cook can reply ("remove the chives, keep the
+paprika optional"). The reply goes in a single request together with the earlier
+exchanges: what the cook said, what was suggested and any food-safety warning. A long
+conversation keeps the first exchange (the cook's goal) and the 3 most recent. It isn't
+sent as a chat history. The answer keeps the same strict suggestions format, so ticking and
+"Make the new version" work the same way, and the new version is written from
+everything the cook asked for. Each reply is one more AI use, the same as asking
+again. Why: cooks wanted something none of the suggestions offered, and starting over
+lost what they had already said.
+
 ### "Combine all ingredients" is worked out by the app, not the AI (Dec 2026)
 When a step says "all ingredients", "the remaining ingredients", "the rest of the ingredients"
 or "everything else" (`src/lib/stepIngredients.ts`), the app lists the ones it means: those no

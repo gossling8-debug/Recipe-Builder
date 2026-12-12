@@ -307,7 +307,7 @@ export default function Scanner({ book: bookId, retake: retakeId }: { book?: str
           : mode === "url"
             ? { kind: "url", url: cleanUrl }
             : { kind: "text", text: text.trim() };
-      // The Claude SDK is loaded only when needed, so the library opens fast.
+      // The Claude SDK is kept out of the first download, so the library opens fast (fetched in the background).
       const { importRecipe } = await loadClaude();
       const { recipe, usage } = await importRecipe(apiKey, source);
       if (recipe.steps.length === 0 && recipe.ingredients.length === 0) {

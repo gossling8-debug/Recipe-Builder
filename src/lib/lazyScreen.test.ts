@@ -18,6 +18,13 @@ describe("lazyPart", () => {
     online(true);
     const load = lazyPart(() => Promise.reject(new TypeError("Importing a module script failed.")));
     await expect(load()).rejects.toThrow(UPDATED_MESSAGE);
+    await expect(load()).rejects.toMatchObject({ cause: expect.any(TypeError) }); // kept for error reports
+  });
+
+  it("keeps a real error from inside the code as it is", async () => {
+    online(true);
+    const err = new RangeError("bug");
+    await expect(lazyPart(() => Promise.reject(err))()).rejects.toBe(err);
   });
 
   it("keeps the real error when there's no signal (it isn't an update)", async () => {

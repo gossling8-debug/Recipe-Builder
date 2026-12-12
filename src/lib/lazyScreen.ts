@@ -52,7 +52,8 @@ export function lazyPart<T>(load: () => Promise<T>): () => Promise<T> {
   loaders.push(load);
   return () =>
     load().catch((err: unknown) => {
-      throw navigator.onLine ? new Error(UPDATED_MESSAGE) : err;
+      // A file that couldn't be fetched is a TypeError in every browser; anything else is a real error.
+      throw navigator.onLine && err instanceof TypeError ? new Error(UPDATED_MESSAGE, { cause: err }) : err;
     });
 }
 

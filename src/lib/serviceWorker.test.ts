@@ -3,7 +3,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 /** Runs public/sw.js with a pretend browser and returns what it answers for one request. */
-async function answer(network: () => Promise<Response>, saved: Record<string, string>, url = "https://cardamix.com/assets/Scanner-OLD.js") {
+async function answer(network: () => Promise<Response>, saved: Record<string, string>, url = "https://cardamix.com/assets/Scanner-OLD.js", mode?: "navigate") {
   const handlers: Record<string, (e: unknown) => void> = {};
   const store = new Map(Object.entries(saved));
   const caches = {
@@ -16,8 +16,12 @@ async function answer(network: () => Promise<Response>, saved: Record<string, st
   const self = { location: { origin: "https://cardamix.com" }, addEventListener: (t: string, h: (e: unknown) => void) => (handlers[t] = h) };
   runInNewContext(readFileSync("public/sw.js", "utf8"), { self, caches, fetch: network, URL, Response });
   let reply: Promise<Response> | undefined;
-  handlers.fetch({ request: new Request(url), respondWith: (r: Promise<Response>) => (reply = r) });
-  return reply!;
+  const request = new Request(url);
+  if (mode) Object.defineProperty(request, "mode", { value: mode });
+  handlers.fetch({ request, respondWith: (r: Promise<Response>) => (reply = r) });
+  const res = await reply!;
+  await new Promise((r) => setTimeout(r, 0)); // let any save finish
+  return Object.assign(res, { saved: store });
 }
 
 describe("offline helper (service worker)", () => {
@@ -34,6 +38,19 @@ describe("offline helper (service worker)", () => {
   it("still prefers the network when the file is there", async () => {
     const res = await answer(async () => new Response("new code"), { "https://cardamix.com/assets/Scanner-OLD.js": "old code" });
     expect(await res.text()).toBe("new code");
+  });
+
+  it("passes server errors and pages through as they are (only a missing file uses the saved copy)", async () => {
+    const saved = { "https://cardamix.com/assets/Scanner-OLD.js": "old code", "https://cardamix.com/": "old page" };
+    expect((await answer(async () => new Response("down", { status: 500 }), saved)).status).toBe(500);
+    expect((await answer(async () => new Response("Not found", { status: 404 }), saved, "https://cardamix.com/", "navigate")).status).toBe(404);
+  });
+
+  it("doesn't keep requests with a query (the update check is never the same twice)", async () => {
+    const res = await answer(async () => new Response("{}"), {}, "https://cardamix.com/version.json?t=123");
+    expect(res.saved.has("https://cardamix.com/version.json?t=123")).toBe(false);
+    const asset = await answer(async () => new Response("code"), {});
+    expect(asset.saved.get("https://cardamix.com/assets/Scanner-OLD.js")).toBe("code");
   });
 
   it("uses the saved copy with no signal", async () => {
