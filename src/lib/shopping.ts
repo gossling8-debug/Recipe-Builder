@@ -1,3 +1,4 @@
+import { isOptional, withOptional } from "./optional";
 import { add, parseQty, type Qty } from "./qty";
 import type { PantryItem } from "./pantry";
 import { fixPlurals, formatNumber, parseNumber, scaleAmount } from "./quantity";
@@ -72,6 +73,8 @@ export interface ShoppingItem {
   recipes: string[];
   /** Total needed as a measurable amount, or null if it can't be added up. */
   need: Qty | null;
+  /** Every recipe on the list that uses it calls it optional: the cook decides at the store. */
+  optional?: boolean;
 }
 
 const SINGLE_NUMBER = /^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d*\s?[½⅓⅔¼¾⅛⅜⅝⅞]|\d+(?:\.\d+)?)\s*$/;
@@ -188,7 +191,7 @@ export function nameKey(name: string): string {
 export function combine(entries: { recipe: SavedRecipe; scale: number; skip?: number[] }[]): ShoppingItem[] {
   const groups = new Map<
     string,
-    { name: string; recipes: string[]; sums: Map<string, { total: number; display: string }>; other: string[]; need?: Qty | null }
+    { name: string; recipes: string[]; sums: Map<string, { total: number; display: string }>; other: string[]; need?: Qty | null; optional: boolean }
   >();
   for (const { recipe, scale, skip } of entries) {
     const crossedOff = new Set(skip ?? []);
@@ -198,9 +201,11 @@ export function combine(entries: { recipe: SavedRecipe; scale: number; skip?: nu
       const key = nameKey(fullName);
       let g = groups.get(key);
       if (!g) {
-        g = { name: fullName, recipes: [], sums: new Map(), other: [] };
+        // "chives (optional)" is listed as chives, with the optional label when it applies.
+        g = { name: withOptional(fullName, false) || fullName, recipes: [], sums: new Map(), other: [], optional: true };
         groups.set(key, g);
       }
+      if (!isOptional(ing)) g.optional = false;
       if (!g.recipes.includes(recipe.title)) g.recipes.push(recipe.title);
 
       // A measurable total for the pantry check (null once anything can't be added).
@@ -224,13 +229,14 @@ export function combine(entries: { recipe: SavedRecipe; scale: number; skip?: nu
     const parts = [...g.sums.values()].map(({ total, display }) =>
       fixPlurals([formatNumber(total), display].filter(Boolean).join(" ")),
     );
-    return { key, name: g.name, amount: [...parts, ...g.other].join(" + "), recipes: g.recipes, need: g.need ?? null };
+    const item: ShoppingItem = { key, name: g.name, amount: [...parts, ...g.other].join(" + "), recipes: g.recipes, need: g.need ?? null };
+    return g.optional ? { ...item, optional: true } : item;
   });
 }
 
 export function shoppingToText(items: ShoppingItem[], checked: Set<string>): string {
   const lines = ["Shopping list", ""];
-  for (const it of items) if (!checked.has(it.key)) lines.push(`☐ ${[it.amount, it.name].filter(Boolean).join(" ")}`);
+  for (const it of items) if (!checked.has(it.key)) lines.push(`☐ ${[it.amount, it.name].filter(Boolean).join(" ")}${it.optional ? " (optional)" : ""}`);
   return lines.join("\n");
 }
 

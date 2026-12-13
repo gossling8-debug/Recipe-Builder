@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applySwaps, ingredientsKey, shortName } from "./swaps";
+import { isOptional } from "./optional";
 import type { SavedRecipe } from "./schema";
 
 const seg = (text: string, ingredient_index: number | null = null, amount: string | null = null) => ({ text, ingredient_index, amount });
@@ -45,4 +46,21 @@ describe("applySwaps", () => {
 
 describe("shortName", () => {
   it("drops brands and capital", () => expect(shortName("Dairy-free cream cheese (e.g. Kite Hill, Violife)")).toBe("dairy-free cream cheese"));
+});
+
+describe("an optional ingredient's substitute", () => {
+  it("stays optional, even when \"optional\" was in the old name", () => {
+    const withOptional: SavedRecipe = {
+      ...base,
+      ingredients: [base.ingredients[0], { quantity: "1/2", unit: "tsp", name: "smoked paprika (optional)", preparation: null, section: null }],
+    };
+    const r = applySwaps({
+      ...withOptional,
+      swaps: { ingredientsKey: ingredientsKey(withOptional), byIndex: { "1": { name: "chili powder", amount: "1/2 tsp", closeness: "Close", original: "smoked paprika" } } },
+    });
+    expect(r.ingredients[1]).toMatchObject({ name: "chili powder", preparation: "optional" });
+    expect(isOptional(r.ingredients[1])).toBe(true);
+    // A required one stays required.
+    expect(r.ingredients[0].preparation).toBe("softened");
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combine, isTapWater, nameKey } from "./shopping";
+import { combine, isTapWater, nameKey, shoppingToText } from "./shopping";
 import type { Ingredient, SavedRecipe } from "./schema";
 
 const ing = (quantity: string, unit: string, name: string, preparation: string | null = null): Ingredient => ({
@@ -98,5 +98,21 @@ describe("water from the tap", () => {
       ],
     };
     expect(combine([{ recipe: r, scale: 1 }]).map((i) => i.name)).toEqual(["flour"]);
+  });
+});
+
+describe("optional ingredients on the shopping list", () => {
+  it("are labelled optional, unless another recipe on the list needs them", () => {
+    const corn = recipe("Creamed Corn", [ing("1", "lb", "corn"), ing("1", "tbsp", "chives", "optional"), ing("1/2", "tsp", "smoked paprika (optional)")]);
+    const items = combine([{ recipe: corn, scale: 1 }]);
+    expect(items.map((i) => [i.name, !!i.optional])).toEqual([
+      ["corn", false],
+      ["chives", true],
+      ["smoked paprika", true], // listed by its name; the label says it's optional
+    ]);
+    expect(shoppingToText(items, new Set())).toContain("☐ 1 tbsp chives (optional)");
+    const soup = recipe("Soup", [ing("2", "tbsp", "chives")]);
+    const both = combine([{ recipe: corn, scale: 1 }, { recipe: soup, scale: 1 }]);
+    expect(both.find((i) => i.name === "chives")!.optional).toBeUndefined();
   });
 });

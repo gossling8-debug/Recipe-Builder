@@ -61,6 +61,7 @@ const APPLY_SYSTEM = `You are a world-class chef updating a home cook's recipe w
 
 - Keep everything else as it is: the same ingredients in the same order with the same amounts and names, and the same wording for steps the changes don't touch.
 - Never add anything the cook avoids, even as a garnish. If a chosen change needs one, use a good substitute instead.
+- To make an ingredient optional, keep it in the list and put the word "optional" in its preparation (e.g. "optional, for dusting"); in the steps, say it's optional where it's used.
 - Make the recipe add up: add any new ingredient to the list, remove one that's no longer used, update amounts in the steps to match, and update the time if the changes change it.
 - Write any new or changed step clearly, one main action each, with what to look for (doneness cues, temperatures).
 - ${SAFETY}

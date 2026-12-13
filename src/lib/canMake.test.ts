@@ -45,3 +45,20 @@ describe("past-date items", () => {
     expect(m.have).toBe(1);
   });
 });
+
+describe("optional ingredients", () => {
+  it("never count as missing, so the recipe is still suggested", () => {
+    savePantry({ sugar: { key: "sugar", name: "sugar", qty: parseQty("4 lb"), updatedAt: Date.now() } });
+    const withGarnish = recipe("Sugar Syrup", [
+      ing("1", "cup", "sugar"),
+      { ...ing("1", "tbsp", "chives"), preparation: "optional" },
+      ing("1", "tsp", "smoked paprika (optional)"),
+      ing("1", "tbsp", "lemon zest"),
+      ing("1", "tbsp", "mint"),
+    ]);
+    const r = whatCanIMake([withGarnish]);
+    expect(r).toHaveLength(1);
+    expect(r[0].missing).toEqual(["lemon zest", "mint"]);
+    expect(r[0].total).toBe(3);
+  });
+});

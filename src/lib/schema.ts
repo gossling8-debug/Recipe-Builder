@@ -18,7 +18,9 @@ export const IngredientSchema = z.object({
   preparation: z
     .string()
     .nullable()
-    .describe('Prep or note from the card, e.g. "softened", "divided", "chopped". null if none.'),
+    .describe(
+      'Prep or note from the card, e.g. "softened", "divided", "chopped". When the recipe says the ingredient is optional, include the word "optional" here (e.g. "optional", "minced, optional"), not in name. null if none.',
+    ),
   section: z
     .string()
     .nullable()
