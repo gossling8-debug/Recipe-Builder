@@ -191,7 +191,7 @@ export default function RecipeEditor(props: {
                 </button>
               </span>
             </div>
-            <textarea className="text-input" rows={4} value={s} onChange={(e) => setStep(i, e.target.value)} />
+            <textarea className="text-input" rows={4} aria-label={`Step ${i + 1}`} value={s} onChange={(e) => setStep(i, e.target.value)} />
           </li>
         ))}
       </ol>
@@ -200,7 +200,7 @@ export default function RecipeEditor(props: {
       </button>
 
       <h2 className="h3">Notes</h2>
-      <textarea className="text-input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <textarea className="text-input" rows={3} aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
 
       {recipe.warnings.length > 0 && (
         <label className="check-line">
