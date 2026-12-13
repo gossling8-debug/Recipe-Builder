@@ -4,6 +4,17 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Optional ingredients are marked by the word "optional", not a new field (Dec 2026)
+An ingredient is optional when its note or name says "optional" ("chives, optional",
+"paprika (optional)"). The Optional tick in the edit screen adds or removes that word.
+Cardamix is told to put "optional" in the note when a recipe says so, both when reading
+recipes and in Perfect it. Optional ingredients don't count as missing in "Cook with what I
+have". On the shopping list they're labelled "optional", unless another recipe on the
+list needs them. Why: recipes already write it this way, so recipes read from cards,
+typed, shared or published in the Mix work without changing how recipes are stored or
+the database rules. A new field would have needed all of those changed and old
+recipes converted.
+
 ### Perfect it: replying sends the conversation in one message (Dec 2026)
 When none of the suggestions is right, the cook can reply ("remove the chives, keep the
 paprika optional"). The reply goes in a single request together with the earlier

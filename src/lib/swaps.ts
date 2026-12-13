@@ -1,3 +1,4 @@
+import { isOptional } from "./optional";
 import { splitAmount } from "./quantity";
 import type { SavedRecipe, ScannedRecipe } from "./schema";
 
@@ -48,7 +49,9 @@ export function applySwaps(r: SavedRecipe): ScannedRecipe {
       // Keep the prep note ("softened") unless the substitute already says it ("shreds" ~ "shredded").
       const prep = ing.preparation;
       const keepPrep = prep && !sw.name.toLowerCase().includes(prep.toLowerCase().slice(0, 5));
-      return { ...ing, quantity, unit, name: sw.name, preparation: keepPrep ? prep : null };
+      const out = { ...ing, quantity, unit, name: sw.name, preparation: keepPrep ? prep : null };
+      // An optional ingredient's substitute is optional too, even when "optional" was in the old name.
+      return isOptional(ing) && !isOptional(out) ? { ...out, preparation: out.preparation ? `${out.preparation}, optional` : "optional" } : out;
     }),
     steps: r.steps.map((st) => ({
       segments: st.segments.map((sg) => {

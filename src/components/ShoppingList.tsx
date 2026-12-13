@@ -225,6 +225,7 @@ export default function ShoppingList() {
         <span>
           {it.amount && <span className="shop-amount">{convertText(it.amount, units, it.name)} </span>}
           {it.name}
+          {it.optional && <span className="shop-optional"> optional</span>}
           {(entries.length > 1 || it.recipes[0]?.startsWith(ALWAYS_KEEP)) && <span className="shop-for">{it.recipes.join(", ")}</span>}
           {sharing && checked.has(it.key) && tickedBy.get(it.key) && tickedBy.get(it.key) !== myUid && (
             <span className="shop-for">Ticked by {nameOf(tickedBy.get(it.key)!)}</span>

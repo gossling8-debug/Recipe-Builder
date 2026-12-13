@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { fieldsToIngredient, ingredientToFields, stepToText, textToStep, updateStepsForAmount } from "../lib/edit";
+import { isOptional, withOptional } from "../lib/optional";
 import { cleanTags, sanitizeRecipe, type SavedRecipe } from "../lib/schema";
 import Icon from "./Icon";
 import TagPicker from "./TagPicker";
@@ -116,7 +117,10 @@ export default function RecipeEditor(props: {
       <TagPicker tags={tags} onChange={setTags} />
 
       <h2 className="h3">Ingredients</h2>
-      <p className="muted small">Each ingredient has its amount on top and its name below. Add notes after a comma: “butter, softened”.</p>
+      <p className="muted small">
+        Each ingredient has its amount on top and its name below. Add notes after a comma: “butter, softened”. Tick Optional for one the
+        recipe works without (it won't count as missing, and the shopping list labels it).
+      </p>
       <ul className="edit-list">
         {rows.map((r) => (
           <li key={r.key} className="ing-row">
@@ -139,6 +143,15 @@ export default function RecipeEditor(props: {
             <button className="icon-btn small-btn" aria-label="Remove ingredient" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
               <Icon name="close" size={18} />
             </button>
+            <label className="ing-optional small">
+              <input
+                type="checkbox"
+                checked={isOptional({ name: r.name, preparation: null })}
+                disabled={!r.name.trim()}
+                onChange={(e) => setRow(r.key, { name: withOptional(r.name, e.target.checked) })}
+              />
+              Optional<span className="sr-only">: {r.name.split(",")[0].trim() || "this ingredient"}</span>
+            </label>
           </li>
         ))}
       </ul>

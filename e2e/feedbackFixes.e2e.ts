@@ -61,3 +61,25 @@ test("pantry: canned food shown in cans, and a Use soon alert can be closed", as
   await expect(page.locator(".use-soon li")).toHaveCount(1);
   await expect(page.locator(".use-soon")).toContainText("white bread");
 });
+
+test("an ingredient can be marked optional: shown on the recipe and labelled on the shopping list", async ({ page }) => {
+  await signUp(page, "optional");
+  await pasteRecipe(page);
+  await page.getByRole("button", { name: "Edit recipe" }).click();
+  const tick = page.getByRole("checkbox", { name: "Optional: flour" });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await expect(page.getByLabel("Ingredient", { exact: true })).toHaveValue("flour, optional");
+  await axe(page, ".edit-list");
+  // Unticking takes the word back out.
+  await tick.uncheck();
+  await expect(page.getByLabel("Ingredient", { exact: true })).toHaveValue("flour");
+  await tick.check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator(".recipe .ingredients")).toContainText("flour, optional");
+
+  await page.getByRole("button", { name: "Add to shopping list" }).click();
+  await page.goto("./#/shopping");
+  const row = page.locator(".shop-row").filter({ hasText: "flour" });
+  await expect(row.locator(".shop-optional")).toHaveText("optional");
+});

@@ -1,3 +1,4 @@
+import { isOptional } from "./optional";
 import { statusFor } from "./pantry";
 import { formatQty, parseQty } from "./qty";
 import { ingredientName, nameKey } from "./shopping";
@@ -28,7 +29,8 @@ export function whatCanIMake(recipes: SavedRecipe[], maxMissing = 2): CanMake[] 
     const recipe = applySwaps(saved);
     const res: CanMake = { recipe: saved, have: 0, total: 0, missing: [], short: [], check: [], expired: [] };
     for (const ing of recipe.ingredients) {
-      if (!ing.name.trim()) continue;
+      // Optional ones (a garnish, "chives, optional") never stand between you and a recipe.
+      if (!ing.name.trim() || isOptional(ing)) continue;
       res.total++;
       if (isBasic(ing.name)) {
         res.have++;
