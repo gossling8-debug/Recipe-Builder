@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { defaultQuad, type Point, type Quad } from "../lib/docscan";
 import { cropToCard, startingQuad, type CropSource } from "../lib/image";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadImage = lazyPart(() => import("../lib/image"));
 
 /**
  * Like a scanning app: shows the photo with the card's corners found, lets the
@@ -44,7 +47,7 @@ export default function CropEditor(props: {
     setBusy(true);
     try {
       if (useWhole) {
-        const { compressPhoto } = await import("../lib/image");
+        const { compressPhoto } = await loadImage();
         props.onDone(await compressPhoto(await (await fetch(source.url)).blob(), props.maxEdge, props.quality), null);
       } else props.onDone(await cropToCard(source, quad, props.maxEdge, props.quality), quad);
     } catch (e) {

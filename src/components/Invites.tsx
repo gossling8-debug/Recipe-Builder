@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { cloudState, subscribeCloud } from "../lib/cloud";
 import { clearInvitesFor, myInvites, sendInvite, type Invite, type InviteKind } from "../lib/invites";
 import { navigate } from "../lib/route";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadFamily = lazyPart(() => import("../lib/family"));
+const loadHousehold = lazyPart(() => import("../lib/household"));
 
 function useCloud() {
   const [s, setS] = useState(cloudState());
@@ -90,7 +94,7 @@ const WHAT: Record<InviteKind, string> = { shop: "share a shopping list", book: 
 /** The name you go by in your cookbooks, or the start of your email. */
 async function myName(): Promise<string> {
   const s = cloudState();
-  const { myCookbooks } = await import("../lib/family");
+  const { myCookbooks } = await loadFamily();
   const books = await myCookbooks().catch(() => []);
   return (s.uid && books.map((b) => b.names[s.uid!]).find(Boolean)) || (s.email ?? "").split("@")[0] || "Someone";
 }
@@ -136,7 +140,7 @@ export function InvitesWaiting({ kinds }: { kinds: InviteKind[] }) {
                   setBusy(i.id);
                   setNote("");
                   try {
-                    const { joinHousehold } = await import("../lib/household");
+                    const { joinHousehold } = await loadHousehold();
                     await joinHousehold(i.target, await myName());
                     setInvites((all) => all.filter((x) => x.id !== i.id));
                     setNote(`You're on ${i.fromName}'s Cardamix Family plan.`);

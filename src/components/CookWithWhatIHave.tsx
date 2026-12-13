@@ -10,6 +10,9 @@ import { href, navigate } from "../lib/route";
 import { getApiKey, aiReady, ownKey } from "../lib/settings";
 import { money } from "../lib/usage";
 import Icon from "./Icon";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadPantryRecipe = lazyPart(() => import("../lib/pantryRecipe"));
 
 const IDEAS = ["Quick dinner", "Soup", "Something healthy", "Breakfast", "Use the oven"];
 
@@ -29,7 +32,7 @@ export default function CookWithWhatIHave() {
       const avoid = loadAvoid();
       const labels = isActive(avoid) ? [...avoid.groups.map((g) => ALLERGEN_GROUPS[g]?.label ?? g), ...avoid.custom] : [];
       const existing = await listRecipes();
-      const { cookWithWhatIHave, originNote } = await import("../lib/pantryRecipe");
+      const { cookWithWhatIHave, originNote } = await loadPantryRecipe();
       const r = await cookWithWhatIHave(apiKey, {
         items: Object.values(loadPantry()),
         avoid: labels,

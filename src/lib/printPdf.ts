@@ -4,6 +4,11 @@
  * browsers), so the Print button makes the PDF itself and hands it to the
  * share sheet, where Print, Save to Files, Messages and Mail all work.
  */
+import { lazyPart } from "./lazyScreen";
+
+// Fetched in the background so an update while the app is open can't break it (see lazyPart).
+const loadJsPdf = lazyPart(() => import("jspdf"));
+
 export type PdfBlock =
   | { kind: "title"; text: string }
   | { kind: "meta"; text: string }
@@ -32,7 +37,7 @@ export function pdfSafe(text: string): string {
 
 /** Builds the PDF (letter size) and returns it as a file named after the recipe. */
 export async function recipePdf(blocks: PdfBlock[], title: string, large: boolean): Promise<File> {
-  const { jsPDF } = await import("jspdf");
+  const { jsPDF } = await loadJsPdf();
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();

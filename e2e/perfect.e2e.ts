@@ -84,3 +84,34 @@ test("a hand edit is kept in the recipe's history, with what the cook said they 
   await tries.getByRole("button", { name: "Changed: title" }).click();
   await expect(tries.locator(".try-changes")).toContainText("Better Pie");
 });
+
+test("perfect it: replying when none of the suggestions is right", async ({ page }) => {
+  await signUp(page, "perfreply");
+  await buyPlusMonthly(page);
+  await pasteRecipe(page);
+
+  const box = await openFold(page, "perfect-fold");
+  await box.getByLabel("What would make it better?").fill("a bit dry");
+  await box.getByRole("button", { name: "Get suggestions" }).click();
+  await expect(box.getByText("Add melted butter")).toBeVisible({ timeout: 45_000 });
+
+  // None is quite right: reply, and Cardamix gets the conversation so far with the reply.
+  await box.getByLabel("Not quite what you want? Reply to Cardamix").fill("no butter, use oil, and keep the miso optional");
+  await clearLastAiMessage();
+  await box.getByRole("button", { name: "Send reply" }).click();
+  await expect.poll(lastAiMessage, { timeout: 45_000 }).toContain("My reply to your suggestions: no butter, use oil, and keep the miso optional");
+  const sent = await lastAiMessage();
+  expect(sent).toContain("Me: a bit dry");
+  expect(sent).toContain('You suggested "Add melted butter"');
+  // The conversation is shown, the reply box is ready for another reply, and suggestions can still be ticked.
+  await expect(box.locator(".perfect-thread")).toContainText("You: no butter, use oil, and keep the miso optional");
+  await expect(box.getByLabel("Not quite what you want? Reply to Cardamix")).toHaveValue("");
+  const a11y = await new AxeBuilder({ page }).include(".perfect-fold").analyze();
+  expect(a11y.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+
+  // The new version is written from everything the cook said.
+  await clearLastAiMessage();
+  await box.getByRole("button", { name: "Make the new version" }).click();
+  await expect(box.getByRole("button", { name: "Keep this version" })).toBeVisible({ timeout: 45_000 });
+  expect(await lastAiMessage()).toContain("What I wanted to be different: a bit dry; then: no butter, use oil, and keep the miso optional");
+});

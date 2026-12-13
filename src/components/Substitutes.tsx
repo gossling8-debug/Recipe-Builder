@@ -7,6 +7,9 @@ import { activeSwaps, ingredientsKey, shortName, type Swap } from "../lib/swaps"
 import { matchIngredient } from "../lib/edit";
 import Icon from "./Icon";
 import LogoLoader from "./LogoLoader";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadSubstitutes = lazyPart(() => import("../lib/substitutes"));
 
 /**
  * Substitutes for the ingredients on the cook's avoid list, written by
@@ -45,7 +48,7 @@ export default function Substitutes({ recipe, onSaved }: { recipe: SavedRecipe; 
     setBusy(true);
     setError("");
     try {
-      const { suggestSubstitutes } = await import("../lib/substitutes");
+      const { suggestSubstitutes } = await loadSubstitutes();
       const labels = [...avoid.groups.map((g) => ALLERGEN_GROUPS[g]?.label ?? g), ...avoid.custom];
       const result = await suggestSubstitutes(
         getApiKey(),

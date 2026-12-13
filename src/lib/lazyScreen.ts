@@ -8,7 +8,8 @@ import { lazy, type ComponentType } from "react";
  *   (preloadScreens), and a screen never opened still works with no signal.
  * - Updates: after a new version is published, an open tab still asks for the
  *   old version's files, which are gone. Then the page reloads once to get the
- *   new version, instead of showing the crash screen.
+ *   new version, instead of showing the crash screen. Parts a screen loads on a
+ *   tap (lazyPart) are fetched in the background too, for the same reason.
  */
 const loaders: (() => Promise<unknown>)[] = [];
 const RELOADED = "cardamix-screen-reload";
@@ -36,6 +37,24 @@ function reloadOnce(): boolean {
   }
   location.reload();
   return true;
+}
+
+/** Shown when a part of the app can't load because a newer version replaced it. */
+export const UPDATED_MESSAGE = "Cardamix was just updated. Reload the page (or close and reopen the app), then try again.";
+
+/**
+ * Code a screen loads only when a button needs it (writing a recipe, reading a receipt…).
+ * Fetched in the background along with the screens, so a new version published while the
+ * app is open can't break the button: once loaded, it's in memory. If it still can't load
+ * (an update in the first seconds), the cook gets a plain message, not the browser's error.
+ */
+export function lazyPart<T>(load: () => Promise<T>): () => Promise<T> {
+  loaders.push(load);
+  return () =>
+    load().catch((err: unknown) => {
+      // A file that couldn't be fetched is a TypeError in every browser; anything else is a real error.
+      throw navigator.onLine && err instanceof TypeError ? new Error(UPDATED_MESSAGE, { cause: err }) : err;
+    });
 }
 
 /** Fetch every screen in the background, one after another, once the first screen is showing. */

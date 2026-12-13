@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { checkPasscode, eraseThisPhone, loadLock, loadTries, removeLock, saveTries, unlockWithBiometric, waitAfter } from "../lib/appLock";
 import { cloudState, subscribeCloud } from "../lib/cloud";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadAccount = lazyPart(() => import("../lib/account"));
 
 /** Covers the app until the passcode or Face ID is given. */
 export default function LockScreen({ onUnlock }: { onUnlock: () => void }) {
@@ -116,7 +119,7 @@ function Forgot({ onBack, onUnlock }: { onBack: () => void; onUnlock: () => void
               setBusy(true);
               setError("");
               try {
-                const { verifyPassword } = await import("../lib/account");
+                const { verifyPassword } = await loadAccount();
                 await verifyPassword(password);
                 removeLock();
                 saveTries({ wrong: 0, until: 0 });

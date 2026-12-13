@@ -42,6 +42,11 @@ import {
 import { shoppingItems } from "../lib/shoppingItems";
 import type { SavedRecipe } from "../lib/schema";
 import LogoLoader from "./LogoLoader";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadReceipt = lazyPart(() => import("../lib/receipt"));
+const loadSharedShopping = lazyPart(() => import("../lib/sharedShopping"));
+const loadVideo = lazyPart(() => import("../lib/video"));
 
 interface Row {
   include: boolean;
@@ -106,7 +111,7 @@ export default function ReceiptPage() {
         ) {
           // A screen recording: pull out frames that together show every line.
           setProgress(0);
-          const { framesFromVideo } = await import("../lib/video");
+          const { framesFromVideo } = await loadVideo();
           pieces.push(...(await framesFromVideo(f, setProgress)));
           setProgress(null);
         } else pieces.push(...(await receiptPieces(f)));
@@ -128,7 +133,7 @@ export default function ReceiptPage() {
       const byName = new Map<string, ShoppingItem>(
         list.map((i) => [i.name, i]),
       );
-      const { readReceipt, keepByDefault } = await import("../lib/receipt");
+      const { readReceipt, keepByDefault } = await loadReceipt();
       const r = await readReceipt(getApiKey(), images, [
         ...new Set(list.map((i) => i.name)),
       ]);
@@ -246,7 +251,7 @@ export default function ReceiptPage() {
     saveShopping({ ...state, checked: [...checked], bought });
     // A shared shopping list: the others see these ticked off too.
     const newlyTicked = [...checked].filter((k) => !state.checked.includes(k));
-    void import("../lib/sharedShopping").then((m) => (m.sharedListId() ? Promise.all(newlyTicked.map((k) => m.setTick(k, true))) : undefined)).catch(() => {});
+    void loadSharedShopping().then((m) => (m.sharedListId() ? Promise.all(newlyTicked.map((k) => m.setTick(k, true))) : undefined)).catch(() => {});
     if (id) rememberImported(id);
     try {
       sessionStorage.setItem(

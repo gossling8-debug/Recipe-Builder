@@ -1,5 +1,9 @@
 import { release } from "./canvas";
 import { defaultQuad, detectCard, orderCorners, outputSize, plausibleQuad, scaleQuad, touchesBorder, warp, type Quad } from "./docscan";
+import { lazyPart } from "./lazyScreen";
+
+// Fetched in the background so an update while the app is open can't break it (see lazyPart).
+const loadOpenCvHelpers = lazyPart(() => import("./opencv"));
 /**
  * Shrinks a phone photo before sending it to Claude or saving it.
  * Claude doesn't benefit from images beyond ~1568px on the long edge, and a
@@ -102,7 +106,7 @@ export async function prepareCrop(file: Blob): Promise<CropSource> {
   for (let i = 0; i < sw * sh; i++) gray[i] = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) | 0;
   // OpenCV finds real-world cards far better; the simple method is the fallback.
   try {
-    const { loadOpenCv, findPage } = await import("./opencv");
+    const { loadOpenCv, findPage } = await loadOpenCvHelpers();
     const cv = await loadOpenCv();
     const c2 = document.createElement("canvas");
     const s2 = Math.min(1, 480 / Math.max(w, h));

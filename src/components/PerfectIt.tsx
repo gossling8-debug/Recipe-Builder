@@ -3,7 +3,7 @@ import { ALLERGEN_GROUPS, isActive, loadAvoid } from "../lib/avoid";
 import { listRecipes } from "../lib/db";
 import { kitchenLabels } from "../lib/kitchen";
 import { addLikings, palateLines, removeLiking, type Liking } from "../lib/palate";
-import type { Suggestion, Suggestions } from "../lib/perfect";
+import type { PerfectRound, Suggestion } from "../lib/perfect";
 import { href } from "../lib/route";
 import type { SavedRecipe, ScannedRecipe } from "../lib/schema";
 import { aiReady, getApiKey } from "../lib/settings";
@@ -11,6 +11,9 @@ import { applySwaps } from "../lib/swaps";
 import { recordTry, triesForAi } from "../lib/tries";
 import LogoLoader from "./LogoLoader";
 import TryChanges from "./TryChanges";
+import { lazyPart } from "../lib/lazyScreen";
+// Loaded on a tap; fetched in the background so an update can't break the button (lazyScreen.ts).
+const loadPerfect = lazyPart(() => import("../lib/perfect"));
 
 const avoidLabels = () => {
   const avoid = loadAvoid();
@@ -20,31 +23,37 @@ const avoidLabels = () => {
 /**
  * "Perfect it": say what's off, get a chef's and food scientist's suggestions, tick the
  * ones to try, and keep the new version as the next try (lib/perfect.ts, lib/tries.ts).
+ * If none of them is right, reply and get new suggestions that follow the reply.
  */
 export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; onSaved: (r: SavedRecipe) => Promise<void> }) {
   // The recipe as the cook makes it: with the substitutes they chose (e.g. for foods they avoid)
   // built in, so a new version never quietly brings back what they swapped out.
   const asCooked = applySwaps(recipe);
   const [request, setRequest] = useState("");
-  const [busy, setBusy] = useState<"" | "suggest" | "apply">("");
+  const [busy, setBusy] = useState<"" | "suggest" | "reply" | "apply">("");
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ request: string; s: Suggestions } | null>(null);
+  const [result, setResult] = useState<PerfectRound | null>(null);
+  // The earlier exchanges when the cook has replied, oldest first.
+  const [earlier, setEarlier] = useState<PerfectRound[]>([]);
+  const [reply, setReply] = useState("");
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [learned, setLearned] = useState<Liking[]>([]);
   const [draft, setDraft] = useState<ScannedRecipe | null>(null);
 
-  async function suggest() {
-    const wish = request.trim();
+  async function suggest(asReply = false) {
+    const wish = (asReply ? reply : request).trim();
     if (!wish) return;
-    setBusy("suggest");
+    const before = asReply && result ? [...earlier, result] : [];
+    setBusy(asReply ? "reply" : "suggest");
     setError("");
     setDraft(null);
     try {
       const all = await listRecipes().catch(() => [] as SavedRecipe[]);
       const others = all.filter((r) => r.id !== recipe.id);
-      const { suggestImprovements } = await import("../lib/perfect");
+      const { suggestImprovements } = await loadPerfect();
       const s = await suggestImprovements(getApiKey(), {
         request: wish,
+        earlier: before,
         recipe: asCooked,
         tries: triesForAi(recipe),
         likes: palateLines(),
@@ -53,9 +62,13 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
         avoid: avoidLabels(),
         devices: kitchenLabels(),
       });
+      setEarlier(before);
       setResult({ request: wish, s });
+      setReply("");
       setChosen(new Set(s.suggestions.map((_, i) => i).filter((i) => s.suggestions[i].kind === "proven").slice(0, 1)));
-      setLearned(addLikings(s.learned, "cardamix"));
+      const noted = addLikings(s.learned, "cardamix");
+      // A note removed while the reply was on its way stays removed.
+      setLearned((cur) => (asReply ? [...cur, ...noted.filter((n) => !cur.some((l) => l.text === n.text))] : noted));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -69,8 +82,8 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
     setBusy("apply");
     setError("");
     try {
-      const { applyImprovements } = await import("../lib/perfect");
-      setDraft(await applyImprovements(getApiKey(), asCooked, result.request, picked(), avoidLabels()));
+      const { applyImprovements, wholeRequest } = await loadPerfect();
+      setDraft(await applyImprovements(getApiKey(), asCooked, wholeRequest(earlier, result.request), picked(), avoidLabels()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -79,7 +92,8 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
 
   async function keep() {
     if (!draft || !result) return;
-    const note = `${result.request} → ${picked().map((s) => s.title).join("; ")}`;
+    const { tryNote } = await loadPerfect();
+    const note = tryNote(earlier, result.request, picked());
     setBusy("apply");
     setError("");
     try {
@@ -93,6 +107,8 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
     setBusy("");
     setDraft(null);
     setResult(null);
+    setEarlier([]);
+    setReply("");
     setRequest("");
     setLearned([]);
   }
@@ -119,7 +135,7 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
         onChange={(e) => setRequest(e.target.value)}
       />
       <div className="button-row">
-        <button className="btn primary" onClick={suggest} disabled={!!busy || !request.trim()}>
+        <button className="btn primary" onClick={() => suggest()} disabled={!!busy || !request.trim()}>
           {busy === "suggest" && <LogoLoader size={22} />}
           {busy === "suggest" ? "Thinking… (about 20–40 seconds)" : "Get suggestions"}
         </button>
@@ -128,6 +144,13 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
 
       {result && (
         <div className="perfect-result">
+          {earlier.length > 0 && (
+            <ul className="perfect-thread small muted" aria-label="What you said">
+              {[...earlier, result].map((r, i) => (
+                <li key={i}>You: {r.request}</li>
+              ))}
+            </ul>
+          )}
           <p>{result.s.read}</p>
           {result.s.safety && (
             <div className="callout warn small">
@@ -191,6 +214,26 @@ export default function PerfectIt({ recipe, onSaved }: { recipe: SavedRecipe; on
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {result && !draft && (
+        <div className="perfect-reply">
+          <label htmlFor="perfect-reply">{result.s.suggestions.length ? "Not quite what you want? Reply to Cardamix" : "Reply to Cardamix"}</label>
+          <textarea
+            id="perfect-reply"
+            rows={2}
+            maxLength={500}
+            placeholder="e.g. remove the chives completely, keep the paprika optional"
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+          />
+          <div className="button-row">
+            <button className="btn" onClick={() => suggest(true)} disabled={!!busy || !reply.trim()}>
+              {busy === "reply" && <LogoLoader size={22} />}
+              {busy === "reply" ? "Thinking… (about 20–40 seconds)" : "Send reply"}
+            </button>
+          </div>
         </div>
       )}
 

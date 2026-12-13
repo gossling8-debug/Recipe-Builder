@@ -10,7 +10,9 @@ import { recordUsage } from "./usage";
  * "Perfect it": the cook says what they'd like to be different about a recipe; Cardamix,
  * as a chef and food scientist, suggests a few specific changes and why they work. The
  * cook ticks the ones they want and Cardamix writes the new version (a second request),
- * which becomes the next try (tries.ts) once they keep it.
+ * which becomes the next try (tries.ts) once they keep it. If none of the suggestions is
+ * what they want, they can reply ("remove the chives, keep the paprika optional") and get
+ * new suggestions that follow their reply.
  *
  * Untested ideas are allowed but always marked as experiments; food safety never is one.
  * What Cardamix learns about the cook's taste comes back in `learned` and is shown to them
@@ -52,6 +54,7 @@ const SUGGEST_SYSTEM = `You are a world-class chef and food scientist helping a 
 - Learn from the earlier tries: they show what was already changed and how it was rated. Don't suggest again what didn't help; build on what did.
 - Respect the cook: never use anything they avoid. Equipment: what most kitchens have, plus any devices listed under "My kitchen also has"; never one that isn't listed. "What I like" and the recipes they loved or didn't are a guide to their taste, not a rule.
 - learned: up to 2 short notes about this cook's taste that the request or history clearly shows, only about food and cooking (never health, religion or other personal matters), and not already in "What I like". Empty if nothing new is clear.
+- The cook may be replying to your earlier suggestions. Then their reply is what counts: suggest the changes they ask for, in the way they ask (for example removing an ingredient, or keeping one as optional), as long as it's safe. Don't offer again what they turned down. If what they ask for affects the dish, say how in read.
 - If the request isn't about the recipe, or there's nothing to improve, say so in read and return no suggestions.`;
 
 const APPLY_SYSTEM = `You are a world-class chef updating a home cook's recipe with the changes they chose. Apply exactly those changes and nothing else.
@@ -64,8 +67,25 @@ const APPLY_SYSTEM = `You are a world-class chef updating a home cook's recipe w
 - Each step is a list of segments whose texts, joined in order, read as the step. Whenever a step adds or uses an ingredient, put the words naming it in their own segment with that ingredient's ingredient_index and the amount used in that step.
 - notes: null. tags: as given. warnings: empty unless something genuinely needs the cook's attention.`;
 
-export interface PerfectInput {
+/** One earlier exchange in the conversation: what the cook said and what Cardamix suggested. */
+export interface PerfectRound {
   request: string;
+  s: Suggestions;
+}
+
+/** How many earlier exchanges are sent with a reply: the first (the cook's goal) and the most recent ones. */
+export const MAX_EARLIER = 4;
+
+/** The exchanges that are sent: the first one always, then the most recent. */
+export function keptRounds(earlier: PerfectRound[]): PerfectRound[] {
+  return earlier.length <= MAX_EARLIER ? earlier : [earlier[0], ...earlier.slice(-(MAX_EARLIER - 1))];
+}
+
+export interface PerfectInput {
+  /** What the cook wants, or their reply to the earlier suggestions. */
+  request: string;
+  /** Earlier exchanges, oldest first, when this is a reply. */
+  earlier?: PerfectRound[];
   recipe: ScannedRecipe;
   /** Earlier tries in a few words each (tries.ts triesForAi). */
   tries: string[];
@@ -78,9 +98,38 @@ export interface PerfectInput {
   devices: string[];
 }
 
-export function perfectPrompt(i: PerfectInput): string {
+function conversation(earlier: PerfectRound[]): string {
   return [
-    `What I'd like to be different: ${i.request.trim()}`,
+    "Our conversation so far:",
+    ...keptRounds(earlier).flatMap((r) => [
+      `Me: ${r.request.trim()}`,
+      `You: ${r.s.read}`,
+      r.s.safety ? `You warned (food safety): ${r.s.safety}` : "",
+      ...r.s.suggestions.map((x) => `- You suggested "${x.title}": ${x.what_to_do}`),
+    ]),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Everything the cook asked for, in order: what the new version is written from and what the try is called. */
+export function wholeRequest(earlier: PerfectRound[], request: string): string {
+  return [...keptRounds(earlier).map((r) => r.request.trim()), request.trim()].join("; then: ");
+}
+
+/** What the try is called in Your tries: what was asked, shortened if need be so the changes made always fit (notes are cut at 500). */
+export function tryNote(earlier: PerfectRound[], request: string, chosen: Suggestion[], max = 500): string {
+  const changes = ` → ${chosen.map((s) => s.title).join("; ")}`;
+  const asked = wholeRequest(earlier, request);
+  const room = Math.max(40, max - changes.length);
+  return (asked.length > room ? `${asked.slice(0, room - 1).trimEnd()}…` : asked) + changes;
+}
+
+export function perfectPrompt(i: PerfectInput): string {
+  const earlier = i.earlier ?? [];
+  return [
+    earlier.length ? conversation(earlier) : "",
+    earlier.length ? `My reply to your suggestions: ${i.request.trim()}` : `What I'd like to be different: ${i.request.trim()}`,
     "",
     "The recipe now:",
     recipeToText(i.recipe, 1),
