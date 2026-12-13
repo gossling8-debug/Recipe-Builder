@@ -150,7 +150,7 @@ export default function RecipeEditor(props: {
                 disabled={!r.name.trim()}
                 onChange={(e) => setRow(r.key, { name: withOptional(r.name, e.target.checked) })}
               />
-              Optional<span className="sr-only">: {r.name.split(",")[0].trim() || "this ingredient"}</span>
+              Optional<span className="sr-only"> for {r.name.split(",")[0].trim() || "this ingredient"}</span>
             </label>
           </li>
         ))}

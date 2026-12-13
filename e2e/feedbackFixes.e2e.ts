@@ -66,7 +66,7 @@ test("an ingredient can be marked optional: shown on the recipe and labelled on 
   await signUp(page, "optional");
   await pasteRecipe(page);
   await page.getByRole("button", { name: "Edit recipe" }).click();
-  const tick = page.getByRole("checkbox", { name: "Optional: flour" });
+  const tick = page.getByRole("checkbox", { name: "Optional for flour", exact: true });
   await expect(tick).not.toBeChecked();
   await tick.check();
   await expect(page.getByLabel("Ingredient", { exact: true })).toHaveValue("flour, optional");
