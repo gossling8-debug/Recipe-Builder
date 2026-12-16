@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { createCookbook, myCookbooks, shareToCookbook, type Cookbook } from "../lib/family";
 import { cloudState } from "../lib/cloud";
+import { cookbooksToOffer } from "../lib/cookbookHint";
 import type { SavedRecipe } from "../lib/schema";
 import Icon from "./Icon";
+import LogoLoader from "./LogoLoader";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -60,7 +62,8 @@ export function NewCookbookForm(props: { books: Cookbook[]; onCreated: (book: Co
 
 /**
  * After a new recipe is saved to your recipes: offers to add it to your family
- * cookbooks too. Closes by itself (onDone(0)) when you aren't in any.
+ * cookbooks too. Closes by itself (onDone(0)) when you aren't in any, or when they take
+ * too long to load (lib/cookbookHint.ts); the recipe page can still add it to one.
  */
 export function AddToBooksPrompt({ recipe, onDone }: { recipe: SavedRecipe; onDone: (added: number) => void }) {
   const [books, setBooks] = useState<Cookbook[] | null>(null);
@@ -69,13 +72,31 @@ export function AddToBooksPrompt({ recipe, onDone }: { recipe: SavedRecipe; onDo
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   useEffect(() => {
-    myCookbooks().then(
-      (bs) => (bs.length ? setBooks(bs) : onDone(0)),
-      () => onDone(0),
-    );
+    let live = true;
+    void cookbooksToOffer(myCookbooks).then((bs) => {
+      if (!live) return;
+      if (bs) setBooks(bs);
+      else onDone(0);
+    });
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  if (!books) return null;
+  // The recipe is saved; this shows for the moment it takes to check for cookbooks.
+  if (!books)
+    return (
+      <div className="working" role="status">
+        <div className="working-center">
+          <LogoLoader size={88} />
+          <div className="working-text">
+            <p>
+              <strong>Saving your recipe…</strong>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
 
   async function add() {
     setBusy(true);
