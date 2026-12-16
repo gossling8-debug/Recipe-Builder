@@ -5,8 +5,8 @@ import { decodeRecipe } from "../lib/link";
 import { newId, saveRecipe, storageErrorMessage } from "../lib/db";
 import { href, navigate } from "../lib/route";
 import { clearProgress } from "../lib/progress";
-import type { SavedRecipe, ScannedRecipe } from "../lib/schema";
-import { AddToBooksPrompt } from "./AfterAdd";
+import type { ScannedRecipe } from "../lib/schema";
+import { offerCookbooksOn } from "../lib/cookbookHint";
 
 /** Opened from a shared link: preview the recipe and save it to this phone. */
 export default function ImportPage({ data }: { data: string }) {
@@ -20,7 +20,6 @@ export default function ImportPage({ data }: { data: string }) {
     decodeRecipe(data).then(setRecipe, (e) => setError(e instanceof Error ? e.message : String(e)));
   }, [data]);
 
-  const [saved, setSaved] = useState<SavedRecipe | null>(null);
   async function save() {
     if (!recipe) return;
     setSaving(true);
@@ -28,7 +27,8 @@ export default function ImportPage({ data }: { data: string }) {
       const id = newId();
       const saved = { ...recipe, id, createdAt: Date.now(), photos: [] };
       await saveRecipe(saved);
-      setSaved(saved);
+      offerCookbooksOn(saved.id); // its page asks about cookbooks
+      navigate({ name: "recipe", id: saved.id }, true);
     } catch (e) {
       setError(storageErrorMessage(e));
       setSaving(false);
@@ -38,7 +38,6 @@ export default function ImportPage({ data }: { data: string }) {
   return (
     <>
       <Header title="Shared recipe" back={href({ name: "library" })} />
-      {saved && <AddToBooksPrompt recipe={saved} onDone={() => navigate({ name: "recipe", id: saved.id }, true)} />}
       <main className="page">
         {error && <div className="callout error">{error}</div>}
         {!recipe && !error && <p className="muted">Opening recipe…</p>}
