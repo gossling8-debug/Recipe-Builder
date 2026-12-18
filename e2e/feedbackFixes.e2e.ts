@@ -83,3 +83,29 @@ test("an ingredient can be marked optional: shown on the recipe and labelled on 
   const row = page.locator(".shop-row").filter({ hasText: "flour" });
   await expect(row.locator(".shop-optional")).toHaveText("optional");
 });
+
+test("after adding a recipe, someone in a cookbook is asked about it on the recipe's page", async ({ page }) => {
+  await signUp(page, "bookask");
+  await page.goto("./#/family");
+  await page.getByRole("button", { name: "New cookbook" }).click();
+  await page.getByLabel("Cookbook name").fill("Smith Family");
+  await page.getByLabel("Your name, as others will see it").fill("Sam");
+  await page.getByRole("button", { name: "Create cookbook" }).click();
+  await expect(page.getByText("Smith Family").first()).toBeVisible({ timeout: 15_000 });
+
+  // The recipe opens straight away; the question appears over it.
+  await pasteRecipe(page);
+  const ask = page.getByRole("dialog", { name: "Add to a cookbook" });
+  await expect(ask).toBeVisible({ timeout: 15_000 });
+  await expect(ask).toContainText("Smith Family");
+  await axe(page, ".add-to-book");
+  await ask.getByRole("checkbox", { name: "Smith Family" }).check();
+  await ask.getByRole("button", { name: "Add to 1 cookbook" }).click();
+  await expect(ask).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator(".recipe-title")).toBeVisible();
+
+  // Asked once: coming back to the recipe doesn't ask again.
+  await page.reload();
+  await expect(page.locator(".recipe-title")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Add to a cookbook" })).toHaveCount(0);
+});

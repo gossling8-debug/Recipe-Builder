@@ -32,6 +32,8 @@ import { family, makeVariant } from "../lib/variants";
 import { sameLabels, syncLabelsToCookbooks } from "../lib/family";
 import { syncLabelsToMix } from "../lib/mix";
 import { cloudState } from "../lib/cloud";
+import { takeCookbookOffer } from "../lib/cookbookHint";
+import { AddToBooksPrompt } from "./AfterAdd";
 import { duplicatesOf, markNotDuplicates, notDuplicates } from "../lib/duplicates";
 import { href, navigate } from "../lib/route";
 import { recipeToText, shareText } from "../lib/share";
@@ -44,6 +46,11 @@ import { Loading } from "./LogoLoader";
 
 export default function RecipePage({ id }: { id: string }) {
   const [recipe, setRecipe] = useState<SavedRecipe | null | undefined>(undefined);
+  // Just added: ask about family cookbooks over the recipe (lib/cookbookHint.ts).
+  const [offerBooks, setOfferBooks] = useState(false);
+  useEffect(() => {
+    if (takeCookbookOffer(id)) setOfferBooks(true);
+  }, [id]);
   /**
    * Same labels on this recipe's cookbook copies (picking up any they had that
    * this was missing) and on your published copy in The Mix.
@@ -343,6 +350,8 @@ export default function RecipePage({ id }: { id: string }) {
             </button>
           </div>
         )}
+        {/* Not over the editor or cooking mode: it waits until you're back on the recipe. */}
+        {recipe && offerBooks && !editing && !cooking && <AddToBooksPrompt recipe={recipe} onDone={() => setOfferBooks(false)} />}
         {recipe && !editing && (
           <>
             <TimerBar {...timers} />

@@ -1,3 +1,4 @@
+import { rememberInCookbooks } from "./cookbookHint";
 import { fb, user } from "./cloud";
 import { newId } from "./db";
 import { duplicateReason } from "./duplicates";
@@ -53,6 +54,7 @@ export async function myCookbooks(): Promise<Cookbook[]> {
   const u = await me();
   const { db, f } = await fb();
   const snap = await f.getDocs(f.query(f.collection(db, "cookbooks"), f.where("members", "array-contains", u.uid)));
+  rememberInCookbooks(!snap.empty); // so adding a recipe knows whether to ask (cookbookHint.ts)
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Cookbook, "id">) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -68,6 +70,7 @@ export async function createCookbook(name: string, myName: string): Promise<Cook
   };
   const id = bookId();
   await f.setDoc(f.doc(db, "cookbooks", id), book);
+  rememberInCookbooks(true);
   return { id, ...book };
 }
 
@@ -100,6 +103,7 @@ export async function joinCookbook(book: Cookbook, myName: string): Promise<void
     members: [...book.members, u.uid],
     [`names.${u.uid}`]: myName.trim() || defaultName(u.email),
   });
+  rememberInCookbooks(true);
 }
 
 /**

@@ -44,8 +44,8 @@ import {
 } from "../lib/family";
 import { duplicatesOf } from "../lib/duplicates";
 import { cloudState, subscribeCloud, user } from "../lib/cloud";
+import { offerCookbooksOn } from "../lib/cookbookHint";
 import {
-  AddToBooksPrompt,
   DuplicatePrompt,
   SaveToMinePrompt,
   type DuplicateMatch,
@@ -139,7 +139,13 @@ export default function Scanner({ book: bookId, retake: retakeId }: { book?: str
     mineTwin?: string,
   ) {
     if (into) await shareToCookbook(into, r, r);
-    else await saveRecipe(r);
+    else {
+      await saveRecipe(r);
+      // Straight to the recipe; its page asks about cookbooks once they've loaded.
+      offerCookbooksOn(r.id);
+      navigate({ name: "recipe", id: r.id }, true);
+      return;
+    }
     setTwins(null);
     setAdded({ recipe: r, into, mineTwin });
   }
@@ -432,28 +438,23 @@ export default function Scanner({ book: bookId, retake: retakeId }: { book?: str
       </>
     );
   }
-  if (added) {
+  // Added to a family cookbook: also keep it in your own recipes? (Added to your own
+  // recipes goes straight to the recipe, which asks about cookbooks.)
+  if (added?.into) {
     const { recipe, into } = added;
     return (
       <>
         <Header title="Add a recipe" />
         <main className="page" />
-        {into ? (
-          <SaveToMinePrompt
-            title={recipe.title}
-            bookName={into.name}
-            alreadyMine={added.mineTwin}
-            onAnswer={async (save) => {
-              if (save) await saveRecipe(recipe);
-              navigate({ name: "family", book: into.id }, true);
-            }}
-          />
-        ) : (
-          <AddToBooksPrompt
-            recipe={recipe}
-            onDone={() => navigate({ name: "recipe", id: recipe.id }, true)}
-          />
-        )}
+        <SaveToMinePrompt
+          title={recipe.title}
+          bookName={into.name}
+          alreadyMine={added.mineTwin}
+          onAnswer={async (save) => {
+            if (save) await saveRecipe(recipe);
+            navigate({ name: "family", book: into.id }, true);
+          }}
+        />
       </>
     );
   }
