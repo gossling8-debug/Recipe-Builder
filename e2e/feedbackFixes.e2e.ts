@@ -84,6 +84,39 @@ test("an ingredient can be marked optional: shown on the recipe and labelled on 
   await expect(row.locator(".shop-optional")).toHaveText("optional");
 });
 
+test("food buying guide on the shopping list: how to pick an item, and the cook's saved preference", async ({ page }) => {
+  await signUp(page, "buyguide");
+  await pasteRecipe(page);
+  await page.getByRole("button", { name: "Edit recipe" }).click();
+  await page.getByLabel("Ingredient", { exact: true }).fill("bananas");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Add to shopping list" }).click();
+  await page.goto("./#/shopping");
+
+  const row = page.locator(".shop-row").filter({ hasText: "bananas" });
+  await expect(row.locator(".shop-pref")).toHaveCount(0);
+  // "How to pick" opens the guide at bananas.
+  await row.getByRole("button", { name: "How to pick bananas" }).click();
+  const bananas = page.locator("#guide-banana");
+  await expect(page.locator(".buying-guide")).toHaveAttribute("open", "");
+  await expect(bananas).toHaveAttribute("open", "");
+  await expect(bananas.locator(".guide-tips")).toBeVisible();
+  await axe(page, ".buying-guide");
+
+  await bananas.getByRole("radio", { name: "Green" }).check();
+  await expect(row.locator(".shop-pref")).toHaveText("You like: Green");
+  await expect(bananas.locator("summary")).toContainText("You like: Green");
+
+  // Kept after a reload (and synced to the cook's other devices).
+  await page.reload();
+  await expect(page.locator(".shop-row").filter({ hasText: "bananas" }).locator(".shop-pref")).toHaveText("You like: Green");
+  // Changing your mind: no preference takes the note away.
+  await page.locator(".buying-guide > summary").click();
+  await page.locator("#guide-banana > summary").click();
+  await page.locator("#guide-banana").getByRole("radio", { name: "No preference" }).check();
+  await expect(page.locator(".shop-row").filter({ hasText: "bananas" }).locator(".shop-pref")).toHaveCount(0);
+});
+
 test("after adding a recipe, someone in a cookbook is asked about it on the recipe's page", async ({ page }) => {
   await signUp(page, "bookask");
   await page.goto("./#/family");

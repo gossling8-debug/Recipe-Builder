@@ -115,4 +115,13 @@ describe("optional ingredients on the shopping list", () => {
     const both = combine([{ recipe: corn, scale: 1 }, { recipe: soup, scale: 1 }]);
     expect(both.find((i) => i.name === "chives")!.optional).toBeUndefined();
   });
+
+  it("the shared list says how the cook likes an item (buying guide)", () => {
+    const bread = recipe("Banana Bread", [ing("3", "", "bananas"), ing("1", "tbsp", "chives", "optional"), ing("1", "cup", "flour")]);
+    const items = combine([{ recipe: bread, scale: 1 }]);
+    const text = shoppingToText(items, new Set(), (name) => (name === "bananas" ? "Green" : name === "chives" ? "Fresh" : null));
+    expect(text).toContain("☐ 3 bananas (green)");
+    expect(text).toContain("☐ 1 tbsp chives (fresh, optional)");
+    expect(text.split("\n")).toContain("☐ 1 cup flour"); // no guide pick: unchanged
+  });
 });

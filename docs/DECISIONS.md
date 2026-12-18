@@ -4,6 +4,15 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Food buying guide: written tips, matched by name, picks saved per food (Dec 2026)
+The buying guide on the shopping list (`src/lib/buyingGuide.ts`) is written, well-known
+guidance, not AI, so it works offline, costs nothing and says the same thing every time.
+A list item gets "How to pick" when its name matches a guide food; processed forms
+(paste, powder, canned, frozen, salt, grease…) and look-alikes (banana peppers, green
+onions) are left out on purpose. The cook's picks (bananas: green) are saved under
+`buyingPrefs`, which syncs to their other devices like other settings, and are added to the
+list they share ("3 bananas (green)").
+
 ### Optional ingredients are marked by the word "optional", not a new field (Dec 2026)
 An ingredient is optional when its note or name says "optional" ("chives, optional",
 "paprika (optional)"). The Optional tick in the edit screen adds or removes that word.
