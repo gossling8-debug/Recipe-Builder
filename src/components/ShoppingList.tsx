@@ -1,6 +1,6 @@
 import { InvitesWaiting } from "./Invites";
 import { feature } from "../lib/features";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "./Header";
 import Icon from "./Icon";
 import { useToast } from "./Toast";
@@ -21,6 +21,8 @@ import { combine, loadShopping, saveShopping, shoppingToText, type ShoppingState
 import { staplesToBuyOrTicked } from "../lib/shoppingItems";
 import { addPrice, deletePrice, dollars, parsePrice } from "../lib/prices";
 import SpendingEditor from "./SpendingEditor";
+import BuyingGuide, { useBuyingPrefs } from "./BuyingGuide";
+import { guideFor, prefLabel } from "../lib/buyingGuide";
 
 import { ALWAYS_KEEP } from "../lib/shoppingItems";
 import { Loading } from "./LogoLoader";
@@ -35,6 +37,10 @@ export default function ShoppingList() {
   const [all, setAll] = useState<SavedRecipe[] | null>(null);
   const [toast, showToast] = useToast();
   const [units] = useUnits();
+  const prefs = useBuyingPrefs();
+  // "How to pick" on a row opens the buying guide at that food.
+  const [guideFocus, setGuideFocus] = useState<string | null>(null);
+  const guideFocused = useCallback(() => setGuideFocus(null), []);
   // Shared live with others (sharedShopping): the list comes from there instead of your own.
   const shared = useSharedShopping();
   const sharing = !!shared.id;
@@ -200,7 +206,7 @@ export default function ShoppingList() {
   };
 
   async function share() {
-    const r = await shareText("Shopping list", shoppingToText(items, checked));
+    const r = await shareText("Shopping list", shoppingToText(items, checked, (name) => { const g = guideFor(name); return g && prefLabel(g, prefs); }));
     if (r === "copied") showToast("List copied — paste it anywhere");
     if (r === "failed") showToast("Sharing isn't available in this browser");
   }
@@ -218,7 +224,10 @@ export default function ShoppingList() {
     }
   };
   const shop = storeInfo(store).button;
-  const row = (it: (typeof items)[number]) => (
+  const row = (it: (typeof items)[number]) => {
+    const guide = guideFor(it.name);
+    const pick = guide && prefLabel(guide, prefs);
+    return (
     <li key={it.key} className="shop-row">
       <label className={checked.has(it.key) ? "checked" : ""}>
         <input type="checkbox" checked={checked.has(it.key)} onChange={() => toggle(it.key)} />
@@ -226,6 +235,7 @@ export default function ShoppingList() {
           {it.amount && <span className="shop-amount">{convertText(it.amount, units, it.name)} </span>}
           {it.name}
           {it.optional && <span className="shop-optional"> optional</span>}
+          {pick && !checked.has(it.key) && <span className="shop-pref">You like: {pick}</span>}
           {(entries.length > 1 || it.recipes[0]?.startsWith(ALWAYS_KEEP)) && <span className="shop-for">{it.recipes.join(", ")}</span>}
           {sharing && checked.has(it.key) && tickedBy.get(it.key) && tickedBy.get(it.key) !== myUid && (
             <span className="shop-for">Ticked by {nameOf(tickedBy.get(it.key)!)}</span>
@@ -233,6 +243,11 @@ export default function ShoppingList() {
           {!checked.has(it.key) && <PantryNote status={status.get(it.key)} />}
         </span>
       </label>
+      {guide && !checked.has(it.key) && (
+        <button className="link-btn small guide-link" aria-label={`How to pick ${it.name}`} onClick={() => setGuideFocus(guide.id)}>
+          How to pick
+        </button>
+      )}
       {feature("walmart") && !checked.has(it.key) && opened.has(it.key) && (
         // Tapping the ✓ clears it ("not added yet") without opening the store again.
         <button
@@ -309,7 +324,8 @@ export default function ShoppingList() {
         </div>
       )}
     </li>
-  );
+    );
+  };
 
   return (
     <>
@@ -440,6 +456,7 @@ export default function ShoppingList() {
             </div>
           </>
         )}
+        <BuyingGuide focus={guideFocus} onFocused={guideFocused} />
       </main>
       {toast}
     </>

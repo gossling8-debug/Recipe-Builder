@@ -234,9 +234,15 @@ export function combine(entries: { recipe: SavedRecipe; scale: number; skip?: nu
   });
 }
 
-export function shoppingToText(items: ShoppingItem[], checked: Set<string>): string {
+export function shoppingToText(items: ShoppingItem[], checked: Set<string>, prefer?: (name: string) => string | null): string {
   const lines = ["Shopping list", ""];
-  for (const it of items) if (!checked.has(it.key)) lines.push(`☐ ${[it.amount, it.name].filter(Boolean).join(" ")}${it.optional ? " (optional)" : ""}`);
+  for (const it of items) {
+    if (checked.has(it.key)) continue;
+    // The cook's pick from the buying guide, e.g. "bananas (green)", so whoever shops gets it right.
+    const pick = prefer?.(it.name);
+    const notes = [pick?.toLowerCase(), it.optional && "optional"].filter(Boolean).join(", ");
+    lines.push(`☐ ${[it.amount, it.name].filter(Boolean).join(" ")}${notes ? ` (${notes})` : ""}`);
+  }
   return lines.join("\n");
 }
 
