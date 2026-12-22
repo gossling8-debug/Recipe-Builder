@@ -4,6 +4,16 @@ Short records of decisions that aren't obvious from the code — the "load-beari
 Before changing one of these, read why it's there. Newest first; add one for any
 Tier-3 decision.
 
+### Recipes search also looks in your cookbooks (Dec 2026)
+Searching on Recipes lists matching cookbook recipes under your own, with the cookbook's
+name, and opens them directly. A cookbook's own search stays inside that cookbook. A
+cookbook recipe is left out when your own copy of it (the one you shared, or a matching
+recipe) is already in the results; otherwise it's shown. Anyone in a cookbook can search
+it this way unless they turn Cookbooks off in Settings, even if their plan no longer
+includes Cookbooks, the same as "Share to a cookbook" on a recipe. Cookbook recipes are
+written by other members, so ones that aren't whole recipes are skipped. The cookbooks
+are loaded once per visit, for the account signed in at the time.
+
 ### Food buying guide: written tips, matched by name, picks saved per food (Dec 2026)
 The buying guide on the shopping list (`src/lib/buyingGuide.ts`) is written, well-known
 guidance, not AI, so it works offline, costs nothing and says the same thing every time.
