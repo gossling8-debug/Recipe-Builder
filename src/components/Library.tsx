@@ -1,8 +1,8 @@
 import { InvitesWaiting } from "./Invites";
 import { useThawReminders } from "./ThawList";
 import { dueNow, groupThaw } from "../lib/thaw";
-import { feature } from "../lib/features";
-import { useEffect, useMemo, useState } from "react";
+import { feature, switchedOn } from "../lib/features";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { saveRecipe } from "../lib/db";
 import { loadShopping } from "../lib/shopping";
 import { findAvoided, isActive, loadAvoid } from "../lib/avoid";
@@ -19,6 +19,8 @@ import Header from "./Header";
 import RecipeActions, { HoldLink } from "./RecipeActions";
 import { duplicatePairs, notDuplicates } from "../lib/duplicates";
 import { searchRecipe, type SearchScope } from "../lib/search";
+import { loadCookbookEntries, searchCookbooks, type CookbookEntry } from "../lib/cookbookSearch";
+import { knownInCookbooks } from "../lib/cookbookHint";
 import SearchBox from "./SearchBox";
 import { useToast } from "./Toast";
 import { deleteWithUndo } from "../lib/undoDelete";
@@ -196,6 +198,39 @@ export default function Library() {
   const filterLabel = filterOptions.find(([v]) => v === activeFilter)?.[1] ?? activeFilter;
 
   const q = query.trim().toLowerCase();
+  // Searching also looks in your cookbooks: loaded the first time you search here, for the
+  // account signed in then (another account never sees them), and tried again after a failure
+  // when the search changes. Off when Cookbooks is turned off in Settings.
+  const [books, setBooks] = useState<{ uid: string; entries: CookbookEntry[] | "loading" | "failed"; missed?: number; failedOn?: string } | null>(null);
+  const searchBooks = !!q && !!cloud.uid && switchedOn("family");
+  const bookEntries = books && books.uid === cloud.uid ? books.entries : null;
+  const loadingBooksFor = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = cloud.uid;
+    if (!searchBooks || !uid || loadingBooksFor.current === uid) return;
+    const incomplete = books?.entries === "failed" || !!books?.missed;
+    if (books && books.uid === uid && (!incomplete || books.failedOn === q)) return;
+    loadingBooksFor.current = uid;
+    setBooks({ uid, entries: "loading" });
+    // A load for an account that's no longer the one signed in is dropped.
+    const done = (next: NonNullable<typeof books>) => {
+      if (loadingBooksFor.current !== uid) return;
+      loadingBooksFor.current = null;
+      setBooks(next);
+    };
+    loadCookbookEntries().then(
+      ({ entries, missed }) => done({ uid, entries, missed, failedOn: missed ? q : undefined }),
+      () => done({ uid, entries: "failed", failedOn: q }),
+    );
+  }, [searchBooks, cloud.uid, books, q]);
+  // Search cleared after a failure: the same words typed again try again.
+  useEffect(() => {
+    if (!q && books?.failedOn) setBooks((b) => b && { ...b, failedOn: undefined });
+  }, [q, books?.failedOn]);
+  const cookbookHits = useMemo(
+    () => (searchBooks && Array.isArray(bookEntries) ? searchCookbooks(bookEntries, recipes ?? [], cloud.uid ?? null, q, scope) : []),
+    [searchBooks, bookEntries, recipes, cloud.uid, q, scope],
+  );
   // Search: every word must match, in any order; the matching ingredient lines are shown under each result.
   const found = new Map(q ? all.map((r) => [r.id, searchRecipe(r, q, scope)] as const) : []);
   // A search looks through every recipe, whatever filter is on (a remembered filter hid a new
@@ -369,7 +404,8 @@ export default function Library() {
         {mode === "local" && <div className="callout warn small">{STORAGE_MODE_TEXT.local}</div>}
         <StackNote />
         <UpgradeCard show={!!cloud.uid && !!cloud.emailVerified && all.length > 0 && !(tourReady && !tourClosed)} />
-        {recipes && recipes.length > 0 && (
+        {/* With no recipes of your own, still there to search your cookbooks. */}
+        {recipes && (recipes.length > 0 || (!!cloud.uid && switchedOn("family") && knownInCookbooks() === true)) && (
           <SearchBox query={query} scope={scope} onQuery={setQuery} onScope={setScope} />
         )}
         {(recipes === null || (recipes.length === 0 && !boxKnown)) && !error && !waitedLong && <Loading />}
@@ -476,7 +512,34 @@ export default function Library() {
           <h2 className="list-heading list-heading-all">{pinFavorites ? "Other recipes" : "All recipes"}</h2>
         )}
         {rest.length > 0 && <ul className="recipe-list">{rest.map(row)}</ul>}
-        {all.length > 0 && shown.length === 0 && <p className="muted">No matches.</p>}
+        {searchBooks && cookbookHits.length > 0 && (
+          <>
+            <h2 className="list-heading">In your cookbooks · {cookbookHits.length}</h2>
+            <ul className="recipe-list cookbook-hits">
+              {cookbookHits.map((h) => (
+                <li key={`${h.bookId}/${h.docId}`} className="recipe-row">
+                  <a className="recipe-card" href={href({ name: "family", book: h.bookId, recipe: h.docId })}>
+                    <div className="thumb-placeholder" />
+                    <div>
+                      <div className="recipe-card-title">{h.title}</div>
+                      <div className="muted small">
+                        In {h.books.join(", ")}
+                        {` · shared by ${h.byMe ? "you" : h.sharedByName}`}
+                      </div>
+                      {h.ingredientHits.length > 0 && <div className="small search-hit">Has: {h.ingredientHits.slice(0, 3).join(" · ")}</div>}
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {searchBooks && bookEntries === "loading" && <p className="muted small">Searching your cookbooks…</p>}
+        {searchBooks && bookEntries === "failed" && <p className="muted small">Couldn't search your cookbooks — check your connection.</p>}
+        {searchBooks && Array.isArray(bookEntries) && !!books?.missed && (
+          <p className="muted small">Couldn't search every cookbook — check your connection.</p>
+        )}
+        {all.length > 0 && shown.length === 0 && cookbookHits.length === 0 && bookEntries !== "loading" && <p className="muted">No matches.</p>}
         {dupCount > 0 && (
           <a className="plan-strip dup-strip" href={href({ name: "duplicates" })}>
             <Icon name="warning" size={18} />
